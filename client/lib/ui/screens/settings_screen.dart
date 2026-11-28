@@ -8,9 +8,11 @@ import '../../core/config.dart' as config;
 import '../../core/connectivity/connectivity_controller.dart';
 import '../../data/user_data_providers.dart';
 import '../../downloads/download_repository.dart';
+import '../../downloads/offline_cache.dart';
 import '../../downloads/offline_mode.dart';
 import '../../player/audio_cache_provider.dart';
 import '../../player/autoplay_controller.dart';
+import '../../player/persistence.dart';
 import '../../player/prefetch_coordinator.dart';
 import '../../theme/theme_controller.dart';
 import '../../theme/tokens.dart';
@@ -778,6 +780,83 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onTap: () => DiagnosticsSheet.show(context),
                   ),
                 ],
+                Divider(
+                  color: tokens.separator,
+                  height: 0.5,
+                  indent: 16,
+                ),
+                ListTile(
+                  leading: Icon(Icons.restore_rounded, color: tokens.destructive),
+                  title: Text(
+                    'Reset app data',
+                    style: MelodiaTokens.headline.copyWith(color: tokens.destructive),
+                  ),
+                  subtitle: Text(
+                    'Clear saved playback session, audio cache, and offline metadata',
+                    style: MelodiaTokens.footnote.copyWith(color: tokens.textSecondary),
+                  ),
+                  onTap: () async {
+                    final confirmed = await showDialog<bool>(
+                      context: context,
+                      builder: (dialogCtx) => AlertDialog(
+                        backgroundColor: tokens.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius:
+                              BorderRadius.circular(MelodiaTokens.radiusSheet),
+                        ),
+                        title: Text(
+                          'Reset app data?',
+                          style: MelodiaTokens.title3.copyWith(color: tokens.text),
+                        ),
+                        content: Text(
+                          'This will remove your saved playback queue and position, cached audio files, and offline metadata cache. Your account and downloaded songs will remain.',
+                          style: MelodiaTokens.body
+                              .copyWith(color: tokens.textSecondary),
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(dialogCtx).pop(false),
+                            child: Text(
+                              'Cancel',
+                              style: MelodiaTokens.subhead
+                                  .copyWith(color: tokens.textSecondary),
+                            ),
+                          ),
+                          FilledButton(
+                            style: FilledButton.styleFrom(
+                                backgroundColor: tokens.destructive),
+                            onPressed: () => Navigator.of(dialogCtx).pop(true),
+                            child: Text(
+                              'Reset Data',
+                              style: MelodiaTokens.subhead
+                                  .copyWith(color: tokens.text),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (confirmed == true) {
+                      await ref.read(persistenceServiceProvider).clearSession();
+                      await ref.read(audioCacheProvider).clearCache();
+                      await ref
+                          .read(offlineCacheServiceProvider)
+                          .clearUserCache('default');
+                      if (context.mounted) {
+                        setState(() {});
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'App data reset',
+                              style: MelodiaTokens.footnote
+                                  .copyWith(color: tokens.text),
+                            ),
+                            backgroundColor: tokens.surface2,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                ),
                 Divider(
                   color: tokens.separator,
                   height: 0.5,

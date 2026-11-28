@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'core/brand.dart';
 import 'core/config.dart' as config;
 import 'player/history_outbox.dart';
+import 'player/persistence.dart';
+import 'player/player_controller.dart';
 import 'player/shortcuts.dart';
 import 'session/session_controller.dart';
 import 'theme/app_theme.dart';
@@ -157,11 +159,41 @@ final routerProvider = Provider<GoRouter>((ref) {
   );
 });
 
-class MelodiaApp extends ConsumerWidget {
+class MelodiaApp extends ConsumerStatefulWidget {
   const MelodiaApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MelodiaApp> createState() => _MelodiaAppState();
+}
+
+class _MelodiaAppState extends ConsumerState<MelodiaApp> {
+  late final AppLifecycleListener _lifecycleListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onPause: _flushSession,
+      onInactive: _flushSession,
+      onDetach: _flushSession,
+    );
+  }
+
+  void _flushSession() {
+    try {
+      final playerState = ref.read(playerControllerProvider);
+      ref.read(persistenceServiceProvider).saveState(playerState);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final themeAsync = ref.watch(themeControllerProvider);
     final themeMode = themeAsync.valueOrNull ?? ThemeMode.system;
     final router = ref.watch(routerProvider);
