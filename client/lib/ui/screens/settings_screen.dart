@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/brand.dart';
 import '../../core/config.dart' as config;
 import '../../core/connectivity/connectivity_controller.dart';
+import '../../core/diagnostics/error_log.dart';
 import '../../data/user_data_providers.dart';
 import '../../downloads/download_repository.dart';
 import '../../downloads/offline_cache.dart';
@@ -28,6 +30,148 @@ class SettingsScreen extends ConsumerStatefulWidget {
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   int _versionTapCount = 0;
+
+  Future<void> _showReportProblemSheet(BuildContext context) async {
+    final tokens = Theme.of(context).extension<MelodiaTokens>()!;
+    final logService = ref.read(errorLogProvider);
+    await logService.init();
+    if (!context.mounted) return;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final entries = logService.entries;
+          return Material(
+            color: tokens.surface,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(MelodiaTokens.radiusSheet),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.all(MelodiaTokens.spacingLg),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Report a problem',
+                          style: MelodiaTokens.title3.copyWith(color: tokens.text),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.close_rounded, color: tokens.textSecondary),
+                          onPressed: () => Navigator.of(sheetCtx).pop(),
+                        ),
+                      ],
+                    ),
+                    Text(
+                      'Local error log (${entries.length}/200 entries). Sensitive data is scrubbed and nothing is sent automatically.',
+                      style: MelodiaTokens.footnote.copyWith(color: tokens.textSecondary),
+                    ),
+                    const SizedBox(height: MelodiaTokens.spacingMd),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxHeight: 240),
+                      child: entries.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  vertical: MelodiaTokens.spacingLg),
+                              child: Center(
+                                child: Text(
+                                  'No errors recorded.',
+                                  style: MelodiaTokens.body
+                                      .copyWith(color: tokens.textSecondary),
+                                ),
+                              ),
+                            )
+                          : ListView.separated(
+                              shrinkWrap: true,
+                              itemCount: entries.length,
+                              separatorBuilder: (_, __) => Divider(
+                                  height: 1, color: tokens.separator),
+                              itemBuilder: (_, idx) {
+                                final e = entries[entries.length - 1 - idx];
+                                return Padding(
+                                  padding: const EdgeInsets.symmetric(vertical: 6),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${e.errorType} • ${e.timestamp.toLocal()}',
+                                        style: MelodiaTokens.caption.copyWith(
+                                          color: tokens.accent,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        e.message,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: MelodiaTokens.footnote
+                                            .copyWith(color: tokens.text),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                    const SizedBox(height: MelodiaTokens.spacingMd),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: entries.isEmpty
+                                ? null
+                                : () async {
+                                    await logService.clear();
+                                    setSheetState(() {});
+                                  },
+                            child: const Text('Clear log'),
+                          ),
+                        ),
+                        const SizedBox(width: MelodiaTokens.spacingMd),
+                        Expanded(
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                                backgroundColor: tokens.accent),
+                            onPressed: () async {
+                              final report = logService.formatReport();
+                              await Clipboard.setData(ClipboardData(text: report));
+                              if (sheetCtx.mounted) {
+                                Navigator.of(sheetCtx).pop();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Diagnostic report copied to clipboard',
+                                      style: MelodiaTokens.footnote
+                                          .copyWith(color: tokens.text),
+                                    ),
+                                    backgroundColor: tokens.surface2,
+                                  ),
+                                );
+                              }
+                            },
+                            child: const Text('Copy report'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   Future<void> _showClearAudioCacheDialog(BuildContext context, int usedBytes) async {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
@@ -780,6 +924,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     onTap: () => DiagnosticsSheet.show(context),
                   ),
                 ],
+                Divider(
+                  color: tokens.separator,
+                  height: 0.5,
+                  indent: 16,
+                ),
+                ListTile(
+                  leading: Icon(Icons.bug_report_outlined, color: tokens.accent),
+                  title: Text(
+                    'Report a problem',
+                    style: MelodiaTokens.headline.copyWith(color: tokens.text),
+                  ),
+                  subtitle: Text(
+                    'View or copy local diagnostic error log',
+                    style: MelodiaTokens.footnote.copyWith(color: tokens.textSecondary),
+                  ),
+                  trailing: Icon(Icons.chevron_right_rounded, color: tokens.textSecondary),
+                  onTap: () => _showReportProblemSheet(context),
+                ),
                 Divider(
                   color: tokens.separator,
                   height: 0.5,
