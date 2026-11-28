@@ -11,6 +11,7 @@ import '../core/connectivity/connectivity_controller.dart';
 import '../core/platform/audio_cache.dart';
 import '../core/platform/download_store.dart';
 import '../core/platform/media_session.dart';
+import '../data/user_data_providers.dart';
 import '../downloads/download_manager.dart';
 import '../downloads/download_repository.dart';
 import '../downloads/offline_mode.dart';
@@ -81,6 +82,20 @@ class PlayerController extends Notifier<PlayerStateData> {
   Future<void> _init() async {
     _audioHandler.onSkipToNext = skipNext;
     _audioHandler.onSkipToPrevious = skipPrevious;
+    _audioHandler.onToggleLike = () {
+      final current = state.queue.currentTrack;
+      if (current != null) {
+        ref.read(likedIdsProvider.notifier).toggleLike(current).catchError((_) {});
+      }
+    };
+
+    ref.listen<AsyncValue<Set<String>>>(likedIdsProvider, (_, next) {
+      final current = state.queue.currentTrack;
+      if (current != null) {
+        final liked = next.valueOrNull?.contains(current.videoId) ?? false;
+        _audioHandler.setLikedState(liked);
+      }
+    });
 
     // Listen to position changes throttled to <= 4 Hz (250 ms)
     _audioHandler.positionStream.listen((pos) {
@@ -661,6 +676,8 @@ class PlayerController extends Notifier<PlayerStateData> {
   }
 
   void _updateMetadata(Track track, Duration duration) {
+    final liked = ref.read(likedIdsProvider).valueOrNull?.contains(track.videoId) ?? false;
+    _audioHandler.setLikedState(liked);
     _audioHandler.updateCurrentMediaItem(track, duration);
     MediaSessionService.updateMetadata(
       title: track.title,

@@ -1,3 +1,4 @@
+// ignore_for_file: depend_on_referenced_packages
 import 'dart:io';
 import 'dart:math';
 import 'package:image/image.dart' as img;
@@ -26,13 +27,13 @@ void main() {
   }
 
   // Draw an original minimalist sound-wave / music-bar emblem (5 rounded vertical bars)
-  final barWidths = 76;
-  final barGap = 44;
+  const barWidths = 76;
+  const barGap = 44;
   final heights = [220, 380, 500, 340, 200];
   final totalWidth = heights.length * barWidths + (heights.length - 1) * barGap;
   final startX = (size - totalWidth) ~/ 2;
-  final centerY = size ~/ 2;
-  final radius = barWidths / 2;
+  const centerY = size ~/ 2;
+  const radius = barWidths / 2;
 
   for (int i = 0; i < heights.length; i++) {
     final bx = startX + i * (barWidths + barGap);
