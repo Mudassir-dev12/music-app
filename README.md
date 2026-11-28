@@ -350,14 +350,9 @@ Audio extraction from YouTube is intended strictly for private/educational use a
    YouTube may return `"Sign in to confirm you're not a bot"` or `403` on datacenter IPs. For private use if blocked, consider routing `yt-dlp` through a residential egress/VPN or providing a cookies file outside git.
 8. **Export Figma frames for closer visual fidelity:**
    Export key Figma frames (`Listen Now`, `Browse`, `Library`, `Search`, `Now Playing`, `Mini Player`) as PNGs into `design-reference/` if you want future phases to refine pixel details against the Figma kit.
-9. **Build Flutter for Android on a machine with Android SDK:**
-   ```powershell
-   cd client
-   flutter build apk --debug
-   # or for release:
-   flutter build apk --release --dart-define=API_URL=http://your-server:8610
-   ```
-   Test background playback, lock-screen metadata, and remote controls on a physical device.
+9. **Build Flutter for Android / Web releases:**
+   See [`docs/RELEASE.md`](docs/RELEASE.md) for Android keystore setup, `key.properties`, R8/ProGuard release builds (`client/tool/build_android.ps1`), Web release builds (`client/tool/build_web.ps1`), and the physical-device verification checklist.
+   - **iOS background downloads note:** Android uses a `dataSync` foreground service so queued downloads continue when the app is backgrounded or the screen is locked. iOS pauses in-app download loops when backgrounded; keep the app in the foreground during large downloads on iOS.
 11. **Phase 3 VPS Database Migration & Upgrade:**
     When deploying Phase 3 to your VPS:
     ```bash

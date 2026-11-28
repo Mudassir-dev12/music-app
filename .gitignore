@@ -50,6 +50,8 @@ client/.expo/
 # Android
 *.apk
 *.aab
+*.jks
+*.keystore
 client/android/.gradle/
 client/android/local.properties
 client/android/key.properties
