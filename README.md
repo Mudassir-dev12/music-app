@@ -394,3 +394,21 @@ Audio extraction from YouTube is intended strictly for private/educational use a
     flutter run -d windows --dart-define-from-file=dart_defines.json
     ```
 
+
+
+---
+
+## Renaming the App
+
+The app display name, short name, and tagline are centralized in [`client/lib/core/brand.dart`](client/lib/core/brand.dart) (`AppBrand`). To rename the app:
+1. Update `AppBrand.displayName`, `AppBrand.shortName`, and `AppBrand.tagline` in `client/lib/core/brand.dart`.
+2. Update the platform display names in:
+   - Android: `client/android/app/src/main/AndroidManifest.xml` (`android:label`)
+   - iOS: `client/ios/Runner/Info.plist` (`CFBundleDisplayName` and `CFBundleName`)
+   - Web: `client/web/index.html` (`<title>` and `apple-mobile-web-app-title`) and `client/web/manifest.json` (`name` and `short_name`)
+3. Replace `client/assets/brand/icon.png`, `icon_foreground.png`, and `icon_monochrome.png` (1024×1024 PNGs) with your custom artwork and run:
+   ```powershell
+   cd client
+   dart run flutter_launcher_icons
+   dart run flutter_native_splash:create
+   ```

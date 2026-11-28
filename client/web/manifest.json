@@ -5,7 +5,7 @@
     "display": "standalone",
     "background_color": "#000000",
     "theme_color": "#FA233B",
-    "description": "Melodia — Apple Music-style music player.",
+    "description": "Melodia - Music, simply.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

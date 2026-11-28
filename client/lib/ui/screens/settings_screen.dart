@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/brand.dart';
 import '../../core/config.dart' as config;
 import '../../core/connectivity/connectivity_controller.dart';
 import '../../data/user_data_providers.dart';
@@ -739,7 +740,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               children: [
                 ListTile(
                   title: Text(
-                    'Melodia',
+                    AppBrand.displayName,
                     style: MelodiaTokens.headline.copyWith(color: tokens.text),
                   ),
                   trailing: Text(

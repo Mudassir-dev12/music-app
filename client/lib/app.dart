@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'core/brand.dart';
 import 'core/config.dart' as config;
 import 'player/history_outbox.dart';
 import 'player/shortcuts.dart';
@@ -170,7 +171,7 @@ class MelodiaApp extends ConsumerWidget {
     // 1. Release mode configuration guard
     if (!config.isReleaseConfigured) {
       return MaterialApp(
-        title: 'Melodia',
+        title: AppBrand.displayName,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark,
         home: Scaffold(
@@ -394,7 +395,7 @@ class MelodiaApp extends ConsumerWidget {
 
     return MelodiaShortcuts(
       child: MaterialApp.router(
-        title: 'Melodia',
+        title: AppBrand.displayName,
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light,
         darkTheme: AppTheme.dark,
