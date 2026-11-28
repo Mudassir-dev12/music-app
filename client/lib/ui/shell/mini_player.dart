@@ -43,7 +43,7 @@ class MiniPlayer extends ConsumerWidget {
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
             child: Container(
-              height: 64,
+              constraints: const BoxConstraints(minHeight: 64),
               decoration: BoxDecoration(
                 color: tokens.surface.withValues(alpha: 0.95),
                 border: Border(
@@ -54,6 +54,7 @@ class MiniPlayer extends ConsumerWidget {
                 ),
               ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   // Thin progress line along the top edge
                   LinearProgressIndicator(
@@ -62,11 +63,11 @@ class MiniPlayer extends ConsumerWidget {
                     backgroundColor: tokens.transparent,
                     valueColor: AlwaysStoppedAnimation<Color>(tokens.accent),
                   ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: MelodiaTokens.spacingLg,
-                      ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: MelodiaTokens.spacingLg,
+                      vertical: 8,
+                    ),
                       child: Row(
                         children: [
                           ClipRRect(
@@ -81,6 +82,8 @@ class MiniPlayer extends ConsumerWidget {
                                   ? CachedNetworkImage(
                                       imageUrl: currentTrack.thumbnail!,
                                       fit: BoxFit.cover,
+                                      memCacheWidth: 128,
+                                      memCacheHeight: 128,
                                       placeholder: (_, __) => Container(
                                         color: tokens.surface2,
                                       ),
@@ -137,43 +140,37 @@ class MiniPlayer extends ConsumerWidget {
                             ),
                             const SizedBox(width: MelodiaTokens.spacingXs),
                           ],
-                          // 36x36 play/pause button
-                          SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: IconButton(
-                              padding: EdgeInsets.zero,
-                              icon: Icon(
-                                (playerState.status == PlayerStatus.playing ||
-                                        playerState.status == PlayerStatus.loading ||
-                                        playerState.status == PlayerStatus.buffering)
-                                    ? Icons.pause_rounded
-                                    : Icons.play_arrow_rounded,
-                                color: tokens.text,
-                                size: 32,
-                              ),
-                              onPressed: () => controller.togglePlayPause(),
+                          // 36x36 play/pause button (44x44 touch target via IconButton constraints)
+                          IconButton(
+                            tooltip: playerState.isPlaying ? 'Pause' : 'Play',
+                            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                            padding: EdgeInsets.zero,
+                            icon: Icon(
+                              (playerState.status == PlayerStatus.playing ||
+                                      playerState.status == PlayerStatus.loading ||
+                                      playerState.status == PlayerStatus.buffering)
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                              color: tokens.text,
+                              size: 32,
                             ),
+                            onPressed: () => controller.togglePlayPause(),
                           ),
-                          const SizedBox(width: MelodiaTokens.spacingSm),
-                          // 36x36 next button
-                          SizedBox(
-                            width: 36,
-                            height: 36,
-                            child: IconButton(
-                              padding: EdgeInsets.zero,
-                              icon: Icon(
-                                Icons.fast_forward_rounded,
-                                color: tokens.text,
-                                size: 28,
-                              ),
-                              onPressed: () => controller.skipNext(),
+                          // 36x36 next button (44x44 touch target)
+                          IconButton(
+                            tooltip: 'Next track',
+                            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                            padding: EdgeInsets.zero,
+                            icon: Icon(
+                              Icons.fast_forward_rounded,
+                              color: tokens.text,
+                              size: 28,
                             ),
+                            onPressed: () => controller.skipNext(),
                           ),
                         ],
                       ),
                     ),
-                  ),
                 ],
               ),
             ),

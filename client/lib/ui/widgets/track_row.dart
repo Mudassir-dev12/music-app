@@ -91,6 +91,8 @@ class TrackRow extends ConsumerWidget {
                               child: CachedNetworkImage(
                                 imageUrl: track.thumbnail!,
                                 fit: BoxFit.cover,
+                                memCacheWidth: 128,
+                                memCacheHeight: 128,
                                 placeholder: (_, __) => Container(
                                   color: tokens.surface2,
                                 ),
