@@ -216,7 +216,18 @@ class _DownloadedScreenState extends ConsumerState<DownloadedScreen> {
                   horizontal: MelodiaTokens.spacingLg,
                   vertical: MelodiaTokens.spacingSm,
                 ),
-                child: Container(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (defaultTargetPlatform == TargetPlatform.iOS)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: MelodiaTokens.spacingSm),
+                        child: Text(
+                          'On iOS, downloads continue while Melodia is open.',
+                          style: MelodiaTokens.caption.copyWith(color: tokens.textSecondary),
+                        ),
+                      ),
+                    Container(
                   height: 38,
                   decoration: BoxDecoration(
                     color: tokens.surface2,
@@ -251,6 +262,8 @@ class _DownloadedScreenState extends ConsumerState<DownloadedScreen> {
                         ),
                     ],
                   ),
+                ),
+                  ],
                 ),
               ),
             ),

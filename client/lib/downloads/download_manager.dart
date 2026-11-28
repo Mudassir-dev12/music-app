@@ -253,6 +253,24 @@ class DownloadManager {
     _emitQueue();
   }
 
+  void cancelAll() {
+    _isPaused = false;
+    for (final ct in _cancelTokens.values) {
+      ct.cancel('canceled_all');
+    }
+    _cancelTokens.clear();
+    _activeDownloads.clear();
+    final toDelete = _queue
+        .where((i) => i.status != DownloadStatus.completed)
+        .map((i) => i.videoId)
+        .toList();
+    _queue.removeWhere((i) => i.status != DownloadStatus.completed);
+    _emitQueue();
+    for (final vid in toDelete) {
+      _store.delete(vid);
+    }
+  }
+
   void resumeAll() {
     _isPaused = false;
     for (int i = 0; i < _queue.length; i++) {

@@ -7,8 +7,10 @@ import '../api/models.dart';
 import '../api/music_api.dart';
 import '../api/user_api.dart';
 import '../core/connectivity/connectivity_controller.dart';
+import '../core/platform/background_download_service.dart';
 import '../core/platform/download_store.dart';
 import '../core/platform/network_type.dart';
+import 'background_download_coordinator.dart';
 import 'download_manager.dart';
 import 'download_models.dart';
 
@@ -39,12 +41,20 @@ final downloadManagerProvider = Provider<DownloadManager>((ref) {
   // Initialize
   manager.init();
 
+  final bgService = createBackgroundDownloadService();
+  final bgCoordinator = BackgroundDownloadCoordinator(
+    manager: manager,
+    service: bgService,
+  );
+  bgCoordinator.init();
+
   // Listen to connectivity
   ref.listen<ConnectivityState>(connectivityProvider, (prev, next) {
     manager.onConnectivityChanged(next.isOnline);
   });
 
   ref.onDispose(() {
+    bgCoordinator.dispose();
     manager.dispose();
   });
 
