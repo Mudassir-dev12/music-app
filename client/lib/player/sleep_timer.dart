@@ -2,30 +2,55 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'player_controller.dart';
 
+enum SleepTimerMode { off, duration, endOfSong }
+
+final sleepTimerClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 class SleepTimerState {
   const SleepTimerState({
+    this.mode = SleepTimerMode.off,
     this.remaining,
-    this.isActive = false,
     this.targetEndTime,
+    this.endedMessage,
   });
 
+  final SleepTimerMode mode;
   final Duration? remaining;
-  final bool isActive;
   final DateTime? targetEndTime;
+  final String? endedMessage;
+
+  bool get isActive => mode != SleepTimerMode.off;
+  bool get isEndOfSong => mode == SleepTimerMode.endOfSong;
 
   int get remainingMinutes => (remaining?.inSeconds ?? 0) ~/ 60;
   int get remainingSeconds => (remaining?.inSeconds ?? 0) % 60;
 
+  String get formattedRemaining {
+    if (mode == SleepTimerMode.endOfSong) return 'End of song';
+    final totalSecs = remaining?.inSeconds ?? 0;
+    if (totalSecs <= 0) return '0:00';
+    final h = totalSecs ~/ 3600;
+    final m = (totalSecs % 3600) ~/ 60;
+    final s = totalSecs % 60;
+    if (h > 0) {
+      return '$h:${m.toString().padLeft(2, '0')}:${s.toString().padLeft(2, '0')}';
+    }
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
   SleepTimerState copyWith({
+    SleepTimerMode? mode,
     Duration? remaining,
-    bool? isActive,
     DateTime? targetEndTime,
+    String? endedMessage,
     bool clearRemaining = false,
+    bool clearEndedMessage = false,
   }) {
     return SleepTimerState(
+      mode: mode ?? this.mode,
       remaining: clearRemaining ? null : (remaining ?? this.remaining),
-      isActive: isActive ?? this.isActive,
       targetEndTime: clearRemaining ? null : (targetEndTime ?? this.targetEndTime),
+      endedMessage: clearEndedMessage ? null : (endedMessage ?? this.endedMessage),
     );
   }
 }
@@ -35,45 +60,80 @@ final sleepTimerProvider =
         SleepTimerController.new);
 
 class SleepTimerController extends Notifier<SleepTimerState> {
+  static const Duration fadeDuration = Duration(seconds: 5);
+
   Timer? _ticker;
+  Timer? _fadeTimer;
   double? _savedVolume;
   bool _isFading = false;
+
+  DateTime Function() get _now => ref.read(sleepTimerClockProvider);
 
   @override
   SleepTimerState build() {
     ref.onDispose(() {
       _ticker?.cancel();
+      _fadeTimer?.cancel();
     });
     return const SleepTimerState();
   }
 
   void start(Duration duration) {
     _ticker?.cancel();
+    _fadeTimer?.cancel();
+    if (_isFading && _savedVolume != null) {
+      ref.read(playerControllerProvider.notifier).setVolume(_savedVolume!);
+    }
     _isFading = false;
     _savedVolume = null;
 
-    final target = DateTime.now().add(duration);
+    final target = _now().add(duration);
     state = SleepTimerState(
+      mode: SleepTimerMode.duration,
       remaining: duration,
-      isActive: true,
       targetEndTime: target,
     );
 
     _ticker = Timer.periodic(const Duration(seconds: 1), (timer) async {
-      final now = DateTime.now();
-      final diff = target.difference(now);
+      final diff = target.difference(_now());
 
       if (diff <= Duration.zero) {
         timer.cancel();
         await _completeFadeAndPause();
       } else {
         state = state.copyWith(remaining: diff);
-        // Start 3-second fadeout when <= 3 seconds remain
-        if (diff.inSeconds <= 3 && !_isFading) {
+        if (diff <= fadeDuration && !_isFading) {
           _startFadeOut(diff.inMilliseconds);
         }
       }
     });
+  }
+
+  void startEndOfSong() {
+    _ticker?.cancel();
+    _fadeTimer?.cancel();
+    if (_isFading && _savedVolume != null) {
+      ref.read(playerControllerProvider.notifier).setVolume(_savedVolume!);
+    }
+    _isFading = false;
+    _savedVolume = null;
+
+    state = const SleepTimerState(
+      mode: SleepTimerMode.endOfSong,
+    );
+  }
+
+  Future<bool> onTrackEnded() async {
+    if (state.mode != SleepTimerMode.endOfSong) {
+      return false;
+    }
+    final player = ref.read(playerControllerProvider.notifier);
+    await player.pause();
+    state = const SleepTimerState(
+      mode: SleepTimerMode.off,
+      endedMessage: 'Sleep timer ended',
+    );
+    return true;
   }
 
   void _startFadeOut(int remainingMs) {
@@ -82,11 +142,12 @@ class SleepTimerController extends Notifier<SleepTimerState> {
     final currentVol = ref.read(playerControllerProvider).volume;
     _savedVolume = currentVol;
 
-    const steps = 6;
-    final interval = remainingMs ~/ steps;
+    const steps = 10;
+    final intervalMs = (remainingMs ~/ steps).clamp(50, 1000);
     int currentStep = 0;
 
-    Timer.periodic(Duration(milliseconds: interval.clamp(100, 1000)), (t) {
+    _fadeTimer?.cancel();
+    _fadeTimer = Timer.periodic(Duration(milliseconds: intervalMs), (t) {
       currentStep++;
       if (currentStep >= steps || !state.isActive) {
         t.cancel();
@@ -98,22 +159,34 @@ class SleepTimerController extends Notifier<SleepTimerState> {
   }
 
   Future<void> _completeFadeAndPause() async {
+    _fadeTimer?.cancel();
     final player = ref.read(playerControllerProvider.notifier);
     await player.pause();
     if (_savedVolume != null) {
       await player.setVolume(_savedVolume!);
     }
     _isFading = false;
-    state = const SleepTimerState();
+    _savedVolume = null;
+    state = const SleepTimerState(
+      mode: SleepTimerMode.off,
+      endedMessage: 'Sleep timer ended',
+    );
   }
 
   void cancel() {
     _ticker?.cancel();
+    _fadeTimer?.cancel();
     if (_isFading && _savedVolume != null) {
       ref.read(playerControllerProvider.notifier).setVolume(_savedVolume!);
     }
     _isFading = false;
+    _savedVolume = null;
     state = const SleepTimerState();
   }
-}
 
+  void clearEndedMessage() {
+    if (state.endedMessage != null) {
+      state = state.copyWith(clearEndedMessage: true);
+    }
+  }
+}

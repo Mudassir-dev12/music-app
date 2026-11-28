@@ -9,11 +9,13 @@ import '../../api/models.dart';
 import '../../player/player_controller.dart';
 import '../../player/player_state.dart';
 import '../../player/queue.dart';
+import '../../player/sleep_timer.dart';
 import '../../theme/tokens.dart';
 import '../widgets/like_button.dart';
 import '../widgets/lyrics_view.dart';
 import '../widgets/marquee_text.dart';
 import '../widgets/scrub_bar.dart';
+import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/track_more_menu.dart';
 import '../widgets/volume_slider.dart';
 
@@ -74,6 +76,23 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
     final playerState = ref.watch(playerControllerProvider);
     final controller = ref.read(playerControllerProvider.notifier);
     final currentTrack = playerState.queue.currentTrack;
+    final sleepTimer = ref.watch(sleepTimerProvider);
+
+    ref.listen<SleepTimerState>(sleepTimerProvider, (prev, next) {
+      if (next.endedMessage != null && prev?.endedMessage != next.endedMessage) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              next.endedMessage!,
+              style: MelodiaTokens.footnote.copyWith(color: tokens.text),
+            ),
+            backgroundColor: tokens.surface2,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+        ref.read(sleepTimerProvider.notifier).clearEndedMessage();
+      }
+    });
 
     // Update artwork scale on play/pause transition
     if (playerState.isPlaying && _scaleController.status != AnimationStatus.forward && _scaleController.value < 1.0) {
@@ -285,6 +304,27 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                  if (sleepTimer.isActive) ...[
+                                    const SizedBox(height: 8),
+                                    ActionChip(
+                                      avatar: Icon(
+                                        Icons.bedtime_rounded,
+                                        size: 16,
+                                        color: tokens.accent,
+                                      ),
+                                      label: Text(
+                                        sleepTimer.formattedRemaining,
+                                        style: MelodiaTokens.caption.copyWith(
+                                          color: tokens.accent,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      backgroundColor: tokens.surface2,
+                                      side: BorderSide(
+                                          color: tokens.accent.withValues(alpha: 0.4)),
+                                      onPressed: () => SleepTimerSheet.show(context),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),

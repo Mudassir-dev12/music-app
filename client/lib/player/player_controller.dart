@@ -24,6 +24,7 @@ import 'playback_metrics.dart';
 import 'player_state.dart';
 import 'prefetch_coordinator.dart';
 import 'queue.dart' as q;
+import 'sleep_timer.dart';
 
 final audioHandlerProvider = Provider<MelodiaAudioHandler>((ref) {
   return MelodiaAudioHandler();
@@ -553,7 +554,7 @@ class PlayerController extends Notifier<PlayerStateData> {
     await _loadAndPlayCurrent();
   }
 
-  void _onTrackEnded() {
+  Future<void> _onTrackEnded() async {
     final current = state.queue.currentTrack;
     if (current != null) {
       if (_audioCache.isSupported) {
@@ -564,6 +565,10 @@ class PlayerController extends Notifier<PlayerStateData> {
         videoId: current.videoId,
         timestamp: DateTime.now(),
       ));
+    }
+    if (ref.read(sleepTimerProvider).isEndOfSong) {
+      await ref.read(sleepTimerProvider.notifier).onTrackEnded();
+      return;
     }
     skipNext();
   }

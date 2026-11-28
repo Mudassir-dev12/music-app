@@ -6,9 +6,11 @@ import 'package:go_router/go_router.dart';
 import '../../player/player_controller.dart';
 import '../../player/player_state.dart';
 import '../../player/queue.dart';
+import '../../player/sleep_timer.dart';
 import '../../theme/tokens.dart';
 import '../widgets/like_button.dart';
 import '../widgets/scrub_bar.dart';
+import '../widgets/sleep_timer_sheet.dart';
 import '../widgets/volume_slider.dart';
 
 class DesktopPlayerBar extends ConsumerWidget {
@@ -199,14 +201,25 @@ class DesktopPlayerBar extends ConsumerWidget {
             ),
           ),
 
-          // Right: Volume + Queue button
+          // Right: Volume + Sleep Timer + Queue button
           Row(
             children: [
               VolumeSlider(
                 volume: playerState.volume,
                 onChanged: (v) => controller.setVolume(v),
               ),
-              const SizedBox(width: MelodiaTokens.spacingMd),
+              const SizedBox(width: MelodiaTokens.spacingSm),
+              IconButton(
+                icon: Icon(
+                  Icons.bedtime_rounded,
+                  color: ref.watch(sleepTimerProvider).isActive
+                      ? tokens.accent
+                      : tokens.textSecondary,
+                  size: 20,
+                ),
+                tooltip: 'Sleep timer',
+                onPressed: () => SleepTimerSheet.show(context),
+              ),
               IconButton(
                 icon: Icon(
                   Icons.queue_music_rounded,

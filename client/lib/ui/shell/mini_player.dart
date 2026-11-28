@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../player/player_controller.dart';
 import '../../player/player_state.dart';
+import '../../player/sleep_timer.dart';
 import '../../theme/tokens.dart';
 import '../widgets/marquee_text.dart';
 
@@ -127,6 +128,15 @@ class MiniPlayer extends ConsumerWidget {
                               ],
                             ),
                           ),
+                          // Tiny moon icon when sleep timer is active
+                          if (ref.watch(sleepTimerProvider).isActive) ...[
+                            Icon(
+                              Icons.bedtime_rounded,
+                              color: tokens.accent,
+                              size: 16,
+                            ),
+                            const SizedBox(width: MelodiaTokens.spacingXs),
+                          ],
                           // 36x36 play/pause button
                           SizedBox(
                             width: 36,

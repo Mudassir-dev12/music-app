@@ -9,8 +9,10 @@ import '../../api/models.dart';
 import '../../data/user_data_providers.dart';
 import '../../downloads/download_repository.dart';
 import '../../player/player_controller.dart';
+import '../../player/sleep_timer.dart';
 import '../../theme/tokens.dart';
 import 'add_to_playlist_sheet.dart';
+import 'sleep_timer_sheet.dart';
 
 /// Shows the unified "more" action menu for a track.
 void showTrackMoreMenu({
@@ -100,6 +102,38 @@ void showTrackMoreMenu({
               onTap: () {
                 Navigator.pop(ctx);
                 showAddToPlaylistSheet(context, track);
+              },
+            ),
+
+            // 2b. Sleep timer
+            Consumer(
+              builder: (_, innerRef, __) {
+                final timer = innerRef.watch(sleepTimerProvider);
+                return ListTile(
+                  leading: Icon(
+                    Icons.bedtime_rounded,
+                    color: timer.isActive ? tokens.accent : tokens.textSecondary,
+                  ),
+                  title: Text(
+                    'Sleep timer',
+                    style: MelodiaTokens.body.copyWith(
+                      color: timer.isActive ? tokens.accent : tokens.text,
+                    ),
+                  ),
+                  trailing: timer.isActive
+                      ? Text(
+                          timer.formattedRemaining,
+                          style: MelodiaTokens.footnote.copyWith(
+                            color: tokens.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        )
+                      : null,
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    SleepTimerSheet.show(context);
+                  },
+                );
               },
             ),
 
