@@ -9,7 +9,6 @@ import '../api/auth_api.dart';
 import '../api/errors.dart';
 import '../api/models.dart';
 import 'auth_strategy.dart';
-import 'oauth_broker.dart';
 import 'token_store.dart';
 
 // ---------------------------------------------------------------------------
@@ -66,11 +65,6 @@ class SessionState {
 // ---------------------------------------------------------------------------
 // Providers
 // ---------------------------------------------------------------------------
-
-/// External OAuth broker provider (overridden with [FakeOAuthBroker] in tests).
-final oauthBrokerProvider = Provider<OAuthBroker>((ref) {
-  return SupabaseOAuthBroker();
-});
 
 /// Public server auth capabilities (`GET /auth/config`).
 final authConfigProvider = FutureProvider<AuthConfigOut>((ref) async {
@@ -227,40 +221,6 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// Signs the user in with an external OAuth provider via [OAuthBroker].
-  ///
-  /// Returns `true` if sign-in succeeded, `false` if the user cancelled.
-  Future<bool> signInWithOAuth(
-    OAuthProviderKind provider, {
-    String? inviteCode,
-  }) async {
-    final broker = ref.read(oauthBrokerProvider);
-    state = state.copyWith(clearError: true, clearAuthNotice: true);
-    try {
-      final result = await broker.signIn(provider);
-      switch (result) {
-        case OAuthBrokerCancelled():
-          return false;
-        case OAuthBrokerFailure(:final message):
-          state = state.copyWith(error: message);
-          throw UnknownError(message);
-        case OAuthBrokerSuccess(:final accessToken):
-          final pair = await _auth.oauthExchange(
-            accessToken,
-            inviteCode: inviteCode,
-          );
-          await _store.saveRefreshToken(pair.refreshToken);
-          setAuthenticatedSession(pair.user, pair.accessToken);
-          return true;
-      }
-    } on ApiError catch (e) {
-      state = state.copyWith(error: e.message);
-      rethrow;
-    } finally {
-      await broker.discardSession();
-    }
-  }
-
   /// Signs the user out, revoking the refresh token and clearing local storage.
   Future<void> signOut() async {
     final storedToken = await _store.loadRefreshToken();
@@ -305,29 +265,6 @@ class SessionController extends Notifier<SessionState> {
       newPassword: newPassword,
       currentRefreshToken: currentRefresh,
     );
-  }
-
-  /// Links an external OAuth provider to the currently signed-in account.
-  Future<IdentitiesResponse?> linkOAuth(OAuthProviderKind provider) async {
-    final broker = ref.read(oauthBrokerProvider);
-    try {
-      final result = await broker.signIn(provider);
-      switch (result) {
-        case OAuthBrokerCancelled():
-          return null;
-        case OAuthBrokerFailure(:final message):
-          throw UnknownError(message);
-        case OAuthBrokerSuccess(:final accessToken):
-          return await _auth.linkIdentity(accessToken);
-      }
-    } finally {
-      await broker.discardSession();
-    }
-  }
-
-  /// Unlinks an external OAuth provider from the currently signed-in account.
-  Future<IdentitiesResponse> unlinkOAuth(String provider) async {
-    return _auth.unlinkIdentity(provider);
   }
 
   // ---------------------------------------------------------------------------

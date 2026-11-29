@@ -474,69 +474,16 @@ class AuthConfigOut {
   const AuthConfigOut({
     required this.registrationEnabled,
     required this.inviteRequired,
-    required this.oauthProviders,
     required this.passwordMinLength,
   });
 
   final bool registrationEnabled;
   final bool inviteRequired;
-  final List<String> oauthProviders;
   final int passwordMinLength;
 
   factory AuthConfigOut.fromJson(Map<String, dynamic> json) => AuthConfigOut(
         registrationEnabled: json['registration_enabled'] as bool? ?? true,
         inviteRequired: json['invite_required'] as bool? ?? false,
-        oauthProviders: (json['oauth_providers'] as List<dynamic>?)
-                ?.map((e) => e as String)
-                .toList() ??
-            const [],
         passwordMinLength: json['password_min_length'] as int? ?? 10,
-      );
-}
-
-/// A linked OAuth sign-in identity for the current user.
-class AuthIdentityOut {
-  const AuthIdentityOut({
-    required this.provider,
-    this.email,
-    required this.createdAt,
-    this.lastLoginAt,
-  });
-
-  final String provider;
-  final String? email;
-  final DateTime createdAt;
-  final DateTime? lastLoginAt;
-
-  factory AuthIdentityOut.fromJson(Map<String, dynamic> json) =>
-      AuthIdentityOut(
-        provider: json['provider'] as String,
-        email: json['email'] as String?,
-        createdAt: DateTime.parse(json['created_at'] as String),
-        lastLoginAt: json['last_login_at'] != null
-            ? DateTime.parse(json['last_login_at'] as String)
-            : null,
-      );
-}
-
-/// Response from `/me/identities`.
-class IdentitiesResponse {
-  const IdentitiesResponse({
-    required this.hasPassword,
-    required this.identities,
-  });
-
-  final bool hasPassword;
-  final List<AuthIdentityOut> identities;
-
-  factory IdentitiesResponse.fromJson(Map<String, dynamic> json) =>
-      IdentitiesResponse(
-        hasPassword: json['has_password'] as bool? ?? false,
-        identities: (json['identities'] as List<dynamic>?)
-                ?.map(
-                  (e) => AuthIdentityOut.fromJson(e as Map<String, dynamic>),
-                )
-                .toList() ??
-            const [],
       );
 }

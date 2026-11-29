@@ -4,17 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:melodia/api/auth_api.dart';
 import 'package:melodia/api/errors.dart';
 import 'package:melodia/api/models.dart';
-import 'package:melodia/session/oauth_broker.dart';
 import 'package:melodia/session/session_controller.dart';
 import 'package:melodia/session/token_store.dart';
 import 'package:melodia/theme/app_theme.dart';
 import 'package:melodia/ui/widgets/account_settings_section.dart';
 
 class _FakeAcctAuthApi implements AuthApi {
-  IdentitiesResponse identities = const IdentitiesResponse(
-    hasPassword: false,
-    identities: [],
-  );
   bool updateProfileCalled = false;
   bool logoutAllCalled = false;
 
@@ -22,39 +17,8 @@ class _FakeAcctAuthApi implements AuthApi {
   Future<AuthConfigOut> getAuthConfig() async => const AuthConfigOut(
         registrationEnabled: true,
         inviteRequired: false,
-        oauthProviders: ['google', 'spotify'],
         passwordMinLength: 10,
       );
-
-  @override
-  Future<IdentitiesResponse> getIdentities() async => identities;
-
-  @override
-  Future<IdentitiesResponse> linkIdentity(String accessToken) async {
-    identities = IdentitiesResponse(
-      hasPassword: identities.hasPassword,
-      identities: [
-        ...identities.identities,
-        AuthIdentityOut(
-          provider: 'spotify',
-          email: 'user@example.com',
-          createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
-        ),
-      ],
-    );
-    return identities;
-  }
-
-  @override
-  Future<IdentitiesResponse> unlinkIdentity(String provider) async {
-    identities = IdentitiesResponse(
-      hasPassword: identities.hasPassword,
-      identities: identities.identities
-          .where((i) => i.provider != provider)
-          .toList(),
-    );
-    return identities;
-  }
 
   @override
   Future<UserOut> updateProfile({String? displayName}) async {
@@ -89,10 +53,6 @@ class _FakeAcctAuthApi implements AuthApi {
       throw UnimplementedError();
 
   @override
-  Future<TokenPair> oauthExchange(String accessToken, {String? inviteCode}) async =>
-      throw UnimplementedError();
-
-  @override
   Future<TokenPair> refresh(String refreshToken) async =>
       throw const UnauthorizedError('expired');
 
@@ -113,28 +73,13 @@ class _MemStore implements TokenStore {
 }
 
 void main() {
-  testWidgets('AccountSettingsSection enforces last-method guard and edits display name', (tester) async {
-    final api = _FakeAcctAuthApi()
-      ..identities = IdentitiesResponse(
-        hasPassword: false,
-        identities: [
-          AuthIdentityOut(
-            provider: 'google',
-            email: 'user@example.com',
-            createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
-          ),
-        ],
-      );
-    final broker = FakeOAuthBroker(
-      isConfigured: true,
-      nextResult: const OAuthBrokerSuccess('tok-link'),
-    );
+  testWidgets('AccountSettingsSection renders profile, edits display name, and shows help text', (tester) async {
+    final api = _FakeAcctAuthApi();
 
     final container = ProviderContainer(
       overrides: [
         authApiProvider.overrideWithValue(api),
         tokenStoreProvider.overrideWithValue(_MemStore()),
-        oauthBrokerProvider.overrideWithValue(broker),
       ],
     );
     addTearDown(container.dispose);
@@ -154,7 +99,9 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: AppTheme.light,
-          home: const Scaffold(body: SingleChildScrollView(child: AccountSettingsSection())),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AccountSettingsSection()),
+          ),
         ),
       ),
     );
@@ -162,11 +109,12 @@ void main() {
 
     expect(find.text('RK'), findsOneWidget);
     expect(find.text('Rehan Khan'), findsOneWidget);
-    expect(find.text('Password: Not set'), findsOneWidget);
-    expect(find.text('Only method'), findsOneWidget);
-    expect(find.text('Change Password'), findsNothing);
+    expect(find.text('Change Password'), findsOneWidget);
+    expect(
+      find.textContaining('Forgot your password? Ask the owner of this server to reset it.'),
+      findsOneWidget,
+    );
 
-    // Edit display name inline
     await tester.tap(find.byTooltip('Edit display name'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'New Name');
@@ -177,16 +125,13 @@ void main() {
     expect(container.read(sessionProvider).user?.displayName, 'New Name');
   });
 
-  testWidgets('AccountSettingsSection shows Change Password and Sign Out Everywhere confirmation', (tester) async {
-    final api = _FakeAcctAuthApi()
-      ..identities = const IdentitiesResponse(hasPassword: true, identities: []);
-    final broker = FakeOAuthBroker(isConfigured: true);
+  testWidgets('AccountSettingsSection Sign Out Everywhere confirmation', (tester) async {
+    final api = _FakeAcctAuthApi();
 
     final container = ProviderContainer(
       overrides: [
         authApiProvider.overrideWithValue(api),
         tokenStoreProvider.overrideWithValue(_MemStore()),
-        oauthBrokerProvider.overrideWithValue(broker),
       ],
     );
     addTearDown(container.dispose);
@@ -206,14 +151,13 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: AppTheme.light,
-          home: const Scaffold(body: SingleChildScrollView(child: AccountSettingsSection())),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AccountSettingsSection()),
+          ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-
-    expect(find.text('Password: Set'), findsOneWidget);
-    expect(find.text('Change Password'), findsOneWidget);
 
     await tester.tap(find.text('Sign Out Everywhere'));
     await tester.pumpAndSettle();

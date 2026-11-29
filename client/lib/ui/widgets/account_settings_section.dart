@@ -1,22 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../api/auth_api.dart';
 import '../../api/errors.dart';
 import '../../api/models.dart';
-import '../../core/brand.dart';
-import '../../session/oauth_broker.dart';
 import '../../session/session_controller.dart';
 import '../../theme/tokens.dart';
-
-/// Provider for the signed-in user's linked identities (`GET /me/identities`).
-final identitiesProvider = FutureProvider.autoDispose<IdentitiesResponse>((ref) async {
-  final session = ref.watch(sessionProvider);
-  if (!session.isSignedIn || session.user?.id == 'offline_user') {
-    return const IdentitiesResponse(hasPassword: false, identities: []);
-  }
-  return ref.read(authApiProvider).getIdentities();
-});
 
 class AccountSettingsSection extends ConsumerStatefulWidget {
   const AccountSettingsSection({super.key});
@@ -33,7 +21,6 @@ class _AccountSettingsSectionState
   String? _nameError;
   final _nameCtrl = TextEditingController();
 
-  OAuthProviderKind? _busyProvider;
   bool _signingOut = false;
 
   @override
@@ -46,7 +33,8 @@ class _AccountSettingsSectionState
     final source = (user.displayName?.trim().isNotEmpty ?? false)
         ? user.displayName!.trim()
         : user.email;
-    final parts = source.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    final parts =
+        source.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
     if (parts.length >= 2) {
       return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
     }
@@ -79,40 +67,6 @@ class _AccountSettingsSectionState
       if (mounted) setState(() => _nameError = 'Could not update display name.');
     } finally {
       if (mounted) setState(() => _savingName = false);
-    }
-  }
-
-  Future<void> _handleLink(OAuthProviderKind provider) async {
-    setState(() => _busyProvider = provider);
-    try {
-      final res = await ref.read(sessionProvider.notifier).linkOAuth(provider);
-      if (res != null && mounted) {
-        ref.invalidate(identitiesProvider);
-        _showSnack('${provider.label} linked');
-      }
-    } on ApiError catch (e) {
-      if (mounted) _showSnack(e.message);
-    } catch (_) {
-      if (mounted) _showSnack('Could not link ${provider.label}.');
-    } finally {
-      if (mounted) setState(() => _busyProvider = null);
-    }
-  }
-
-  Future<void> _handleUnlink(OAuthProviderKind provider) async {
-    setState(() => _busyProvider = provider);
-    try {
-      await ref.read(sessionProvider.notifier).unlinkOAuth(provider.id);
-      if (mounted) {
-        ref.invalidate(identitiesProvider);
-        _showSnack('${provider.label} unlinked');
-      }
-    } on ApiError catch (e) {
-      if (mounted) _showSnack(e.message);
-    } catch (_) {
-      if (mounted) _showSnack('Could not unlink ${provider.label}.');
-    } finally {
-      if (mounted) setState(() => _busyProvider = null);
     }
   }
 
@@ -154,9 +108,11 @@ class _AccountSettingsSectionState
                   TextFormField(
                     controller: currentCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Current password'),
-                    validator: (v) =>
-                        (v == null || v.isEmpty) ? 'Enter your current password.' : null,
+                    decoration:
+                        const InputDecoration(labelText: 'Current password'),
+                    validator: (v) => (v == null || v.isEmpty)
+                        ? 'Enter your current password.'
+                        : null,
                   ),
                   const SizedBox(height: MelodiaTokens.spacingMd),
                   TextFormField(
@@ -174,7 +130,8 @@ class _AccountSettingsSectionState
                   TextFormField(
                     controller: confirmCtrl,
                     obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Confirm new password'),
+                    decoration:
+                        const InputDecoration(labelText: 'Confirm new password'),
                     validator: (v) =>
                         v != newCtrl.text ? 'Passwords do not match.' : null,
                   ),
@@ -205,7 +162,8 @@ class _AccountSettingsSectionState
                           Navigator.of(dialogCtx).pop();
                         }
                         if (mounted) {
-                          _showSnack('Password updated. Other devices signed out.');
+                          _showSnack(
+                              'Password updated. Other devices signed out.');
                         }
                       } on ApiError catch (e) {
                         setDialogState(() {
@@ -299,33 +257,8 @@ class _AccountSettingsSectionState
     if (user == null) return const SizedBox.shrink();
 
     final isOfflineGuest = user.id == 'offline_user';
-    final identitiesAsync = ref.watch(identitiesProvider);
-    final authConfigAsync = ref.watch(authConfigProvider);
-    final broker = ref.watch(oauthBrokerProvider);
-
-    final identitiesData = identitiesAsync.valueOrNull;
-    final authConfig = authConfigAsync.valueOrNull;
+    final authConfig = ref.watch(authConfigProvider).valueOrNull;
     final minPwdLen = authConfig?.passwordMinLength ?? 10;
-
-    final enabledProviders = broker.isConfigured && authConfig != null
-        ? authConfig.oauthProviders
-            .map(OAuthProviderKind.tryParse)
-            .whereType<OAuthProviderKind>()
-            .toSet()
-        : <OAuthProviderKind>{};
-
-    final linkedMap = <OAuthProviderKind, AuthIdentityOut>{};
-    if (identitiesData != null) {
-      for (final item in identitiesData.identities) {
-        final kind = OAuthProviderKind.tryParse(item.provider);
-        if (kind != null) linkedMap[kind] = item;
-      }
-    }
-
-    final visibleProviders = <OAuthProviderKind>{
-      ...enabledProviders,
-      ...linkedMap.keys,
-    }.toList();
 
     return Container(
       padding: const EdgeInsets.all(MelodiaTokens.spacingMd),
@@ -423,115 +356,16 @@ class _AccountSettingsSectionState
             const SizedBox(height: MelodiaTokens.spacingMd),
             Divider(color: tokens.separator, height: 1),
             const SizedBox(height: MelodiaTokens.spacingMd),
-            Text(
-              'Sign-in Methods',
-              style: MelodiaTokens.subhead.copyWith(
-                color: tokens.text,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: MelodiaTokens.spacingSm),
-            if (identitiesAsync.isLoading)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: LinearProgressIndicator(color: tokens.accent),
-              )
-            else ...[
-              Row(
-                children: [
-                  Icon(Icons.password_rounded, size: 18, color: tokens.textSecondary),
-                  const SizedBox(width: MelodiaTokens.spacingSm),
-                  Expanded(
-                    child: Text(
-                      identitiesData?.hasPassword == true
-                          ? 'Password: Set'
-                          : 'Password: Not set',
-                      style: MelodiaTokens.footnote.copyWith(
-                        color: tokens.textSecondary,
-                      ),
-                    ),
-                  ),
-                  if (identitiesData?.hasPassword == true)
-                    TextButton(
-                      onPressed: () => _showChangePasswordDialog(minPwdLen),
-                      child: const Text('Change Password'),
-                    ),
-                ],
-              ),
-              for (final kind in visibleProviders) ...[
-                const SizedBox(height: 6),
-                Builder(builder: (context) {
-                  final linked = linkedMap[kind];
-                  final isLinked = linked != null;
-                  final isOnlyMethod = isLinked &&
-                      identitiesData?.hasPassword != true &&
-                      linkedMap.length <= 1;
-                  final busy = _busyProvider == kind;
-
-                  return Row(
-                    children: [
-                      Icon(
-                        kind == OAuthProviderKind.google
-                            ? Icons.g_mobiledata_rounded
-                            : Icons.graphic_eq_rounded,
-                        size: 20,
-                        color: kind == OAuthProviderKind.spotify
-                            ? AppBrand.spotifyGreen
-                            : tokens.text,
-                      ),
-                      const SizedBox(width: MelodiaTokens.spacingSm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              kind.label,
-                              style: MelodiaTokens.subhead.copyWith(color: tokens.text),
-                            ),
-                            if (isLinked && linked.email != null)
-                              Text(
-                                linked.email!,
-                                style: MelodiaTokens.caption.copyWith(
-                                  color: tokens.textSecondary,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      if (busy)
-                        const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      else if (isLinked)
-                        TextButton(
-                          onPressed: isOnlyMethod
-                              ? null
-                              : () => _handleUnlink(kind),
-                          child: Text(
-                            isOnlyMethod ? 'Only method' : 'Unlink',
-                          ),
-                        )
-                      else if (broker.isConfigured)
-                        TextButton(
-                          onPressed: _busyProvider != null
-                              ? null
-                              : () => _handleLink(kind),
-                          child: const Text('Link'),
-                        ),
-                    ],
-                  );
-                }),
-              ],
-            ],
-            const SizedBox(height: MelodiaTokens.spacingMd),
-            Divider(color: tokens.separator, height: 1),
-            const SizedBox(height: MelodiaTokens.spacingMd),
             Wrap(
               spacing: MelodiaTokens.spacingSm,
               runSpacing: MelodiaTokens.spacingSm,
               children: [
+                OutlinedButton(
+                  onPressed: _signingOut
+                      ? null
+                      : () => _showChangePasswordDialog(minPwdLen),
+                  child: const Text('Change Password'),
+                ),
                 OutlinedButton(
                   onPressed: _signingOut
                       ? null
@@ -556,7 +390,13 @@ class _AccountSettingsSectionState
             ),
             const SizedBox(height: MelodiaTokens.spacingSm),
             Text(
-              'Need to delete your account? Contact your server administrator.',
+              "We don't send emails yet, so keep your password safe. "
+              'Forgot your password? Ask the owner of this server to reset it.',
+              style: MelodiaTokens.caption.copyWith(color: tokens.textSecondary),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Deleting your account is not available yet.',
               style: MelodiaTokens.caption.copyWith(color: tokens.textTertiary),
             ),
           ],
