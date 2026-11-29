@@ -27,6 +27,8 @@ void showTrackMoreMenu({
 
   showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
     backgroundColor: tokens.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
@@ -34,11 +36,15 @@ void showTrackMoreMenu({
       ),
     ),
     builder: (ctx) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: MelodiaTokens.spacingSm),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: MelodiaTokens.spacingSm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             // Header showing track title & artist
             Padding(
               padding: const EdgeInsets.symmetric(
@@ -309,23 +315,10 @@ void showTrackMoreMenu({
                   context.push('/album/${track.albumId!}');
                 },
               ),
-
-            // 9. Download (Coming soon in Phase 5)
-            ListTile(
-              leading: Icon(Icons.download_rounded, color: tokens.textTertiary),
-              title: Text(
-                'Download',
-                style: MelodiaTokens.body.copyWith(color: tokens.textTertiary),
-              ),
-              subtitle: Text(
-                'Coming soon',
-                style: MelodiaTokens.caption.copyWith(color: tokens.textTertiary),
-              ),
-              enabled: false,
-            ),
           ],
         ),
       ),
+    ),
     ),
   );
 }
