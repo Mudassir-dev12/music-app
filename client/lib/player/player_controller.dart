@@ -202,10 +202,22 @@ class PlayerController extends Notifier<PlayerStateData> {
     int effectiveIndex = startIndex;
 
     if (isOffline) {
-      effectiveTracks = tracks.where((t) => _downloadManager.isDownloaded(t.videoId)).toList();
+      final playable = <Track>[];
+      for (final t in tracks) {
+        if (_downloadManager.isDownloaded(t.videoId)) {
+          playable.add(t);
+        } else if (_audioCache.isSupported) {
+          final cachedPath = await _audioCache.getCachedFilePath(t.videoId);
+          if (cachedPath != null) {
+            playable.add(t);
+          }
+        }
+      }
+      effectiveTracks = playable;
       if (effectiveTracks.isEmpty) {
         state = state.copyWith(
-          errorMessage: "No downloaded songs available in this playlist to play offline.",
+          errorMessage:
+              'You are in offline mode. Only downloaded or cached songs can play without internet.',
         );
         return;
       }
@@ -349,7 +361,8 @@ class PlayerController extends Notifier<PlayerStateData> {
           state = state.copyWith(
             status: PlayerStatus.paused,
             showLoadingIndicator: false,
-            errorMessage: "This song isn't downloaded. Connect to the internet to stream.",
+            errorMessage:
+                'You are in offline mode. Connect to the internet to play uncached songs.',
           );
           return;
         }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../player/player_controller.dart';
 import '../../theme/tokens.dart';
 import '../widgets/connection_status_banner.dart';
 import 'mini_player.dart';
@@ -7,7 +9,7 @@ import 'phone_tab_bar.dart';
 import 'player_bar.dart';
 import 'sidebar.dart';
 
-class AdaptiveShell extends StatelessWidget {
+class AdaptiveShell extends ConsumerWidget {
   const AdaptiveShell({
     super.key,
     required this.child,
@@ -20,8 +22,29 @@ class AdaptiveShell extends StatelessWidget {
   final ValueChanged<int> onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
+
+    ref.listen<String?>(
+      playerControllerProvider.select((s) => s.errorMessage),
+      (prev, next) {
+        if (next != null && next.isNotEmpty && next != prev) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  next,
+                  style: MelodiaTokens.footnote.copyWith(color: tokens.text),
+                ),
+                backgroundColor: tokens.surface2,
+                behavior: SnackBarBehavior.floating,
+                duration: const Duration(seconds: 3),
+              ),
+            );
+        }
+      },
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {

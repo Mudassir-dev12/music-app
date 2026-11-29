@@ -147,22 +147,27 @@ class _YtPlaylistScreenState extends ConsumerState<YtPlaylistScreen> {
                     padding: const EdgeInsets.only(
                       left: MelodiaTokens.spacingLg,
                       right: MelodiaTokens.spacingLg,
+                      top: MelodiaTokens.spacingXs,
                       bottom: MelodiaTokens.spacingMd,
                     ),
                     child: TextField(
                       controller: _searchController,
                       autofocus: true,
+                      textAlignVertical: TextAlignVertical.center,
                       style: MelodiaTokens.body.copyWith(color: tokens.text),
                       decoration: InputDecoration(
+                        isDense: true,
                         hintText: 'Find in playlist',
                         hintStyle:
                             MelodiaTokens.body.copyWith(color: tokens.textTertiary),
                         prefixIcon:
-                            Icon(Icons.search_rounded, color: tokens.textSecondary),
+                            Icon(Icons.search_rounded, color: tokens.textSecondary, size: 20),
+                        prefixIconConstraints:
+                            const BoxConstraints(minWidth: 40, minHeight: 40),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
                                 icon: Icon(Icons.clear_rounded,
-                                    color: tokens.textSecondary),
+                                    color: tokens.textSecondary, size: 20),
                                 onPressed: () {
                                   setState(() {
                                     _searchQuery = '';
@@ -171,11 +176,13 @@ class _YtPlaylistScreenState extends ConsumerState<YtPlaylistScreen> {
                                 },
                               )
                             : null,
+                        suffixIconConstraints:
+                            const BoxConstraints(minWidth: 40, minHeight: 40),
                         filled: true,
                         fillColor: tokens.surface,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: MelodiaTokens.spacingMd,
-                          vertical: MelodiaTokens.spacingSm,
+                          vertical: 10,
                         ),
                         border: OutlineInputBorder(
                           borderRadius:
