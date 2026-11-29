@@ -24,8 +24,11 @@ class ShelfSection extends StatelessWidget {
     final hasSeeAll = onSeeAll != null ||
         (shelf.seeAllParams != null && shelf.seeAllParams!.isNotEmpty);
 
+    final allArtists =
+        shelf.items.every((item) => item.type == MediaItemType.artist);
+
     return Padding(
-      padding: const EdgeInsets.only(bottom: MelodiaTokens.spacingXl),
+      padding: const EdgeInsets.only(bottom: MelodiaTokens.spacingMd),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -36,6 +39,7 @@ class ShelfSection extends StatelessWidget {
           ),
           const SizedBox(height: MelodiaTokens.spacingMd),
           AlbumCarousel(
+            height: allArtists ? 165 : 220,
             children: shelf.items.map((item) {
               final isArtist = item.type == MediaItemType.artist;
               return MediaItemCard(

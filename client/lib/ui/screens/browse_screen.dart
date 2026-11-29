@@ -128,7 +128,7 @@ class BrowseScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(
                     left: MelodiaTokens.spacingLg,
                     right: MelodiaTokens.spacingLg,
-                    top: MelodiaTokens.spacingLg,
+                    top: MelodiaTokens.spacingXs,
                     bottom: MelodiaTokens.spacingMd,
                   ),
                   child: SectionHeader(
