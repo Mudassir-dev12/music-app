@@ -16,6 +16,7 @@ import 'theme/theme_controller.dart';
 import 'theme/tokens.dart';
 import 'ui/screens/album_screen.dart';
 import 'ui/screens/artist_screen.dart';
+import 'ui/screens/auth_callback_screen.dart';
 import 'ui/screens/browse_screen.dart';
 import 'ui/screens/download_queue_screen.dart';
 import 'ui/screens/downloaded_screen.dart';
@@ -28,17 +29,91 @@ import 'ui/screens/playlist_screen.dart';
 import 'ui/screens/queue_panel_screen.dart';
 import 'ui/screens/search_screen.dart';
 import 'ui/screens/settings_screen.dart';
+import 'ui/screens/sign_in_screen.dart';
+import 'ui/screens/sign_up_screen.dart';
 import 'ui/screens/yt_playlist_screen.dart';
 import 'ui/shell/adaptive_shell.dart';
 import 'ui/widgets/server_url_dialog.dart';
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
+String? _safeNextRoute(String? rawNext) {
+  if (rawNext == null || rawNext.isEmpty) return null;
+  if (!rawNext.startsWith('/') || rawNext.startsWith('//')) return null;
+  if (rawNext == '/sign-in' ||
+      rawNext == '/sign-up' ||
+      rawNext == '/auth/callback') {
+    return null;
+  }
+  return rawNext;
+}
+
+class _RouterRefreshNotifier extends ChangeNotifier {
+  _RouterRefreshNotifier(Ref ref) {
+    _sub = ref.listen<SessionState>(sessionProvider, (_, __) {
+      notifyListeners();
+    });
+  }
+
+  late final ProviderSubscription<SessionState> _sub;
+
+  @override
+  void dispose() {
+    _sub.close();
+    super.dispose();
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
+  final refreshNotifier = _RouterRefreshNotifier(ref);
+  ref.onDispose(refreshNotifier.dispose);
+
   return GoRouter(
     navigatorKey: _rootNavigatorKey,
     initialLocation: '/listen-now',
+    refreshListenable: refreshNotifier,
+    redirect: (context, state) {
+      final session = ref.read(sessionProvider);
+      if (session.isLoading) return null;
+
+      final isSignedIn = session.isSignedIn;
+      final path = state.uri.path;
+      final isAuthRoute = path == '/sign-in' ||
+          path == '/sign-up' ||
+          path == '/auth/callback';
+
+      if (!isSignedIn && !isAuthRoute) {
+        final full = state.uri.toString();
+        if (path == '/listen-now' || path == '/') {
+          return '/sign-in';
+        }
+        return '/sign-in?next=${Uri.encodeComponent(full)}';
+      }
+
+      if (isSignedIn && isAuthRoute) {
+        return _safeNextRoute(state.uri.queryParameters['next']) ??
+            '/listen-now';
+      }
+
+      return null;
+    },
     routes: [
+      GoRoute(
+        path: '/sign-in',
+        builder: (context, state) => SignInScreen(
+          nextLocation: _safeNextRoute(state.uri.queryParameters['next']),
+        ),
+      ),
+      GoRoute(
+        path: '/sign-up',
+        builder: (context, state) => SignUpScreen(
+          nextLocation: _safeNextRoute(state.uri.queryParameters['next']),
+        ),
+      ),
+      GoRoute(
+        path: '/auth/callback',
+        builder: (context, state) => const AuthCallbackScreen(),
+      ),
       ShellRoute(
         builder: (context, state, child) {
           final path = state.uri.path;
@@ -308,7 +383,7 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
       );
     }
 
-    if (session.error != null) {
+    if (session.isConnecting && session.error != null) {
       final err = session.error!;
       final errLower = err.toLowerCase();
       final connectivity = ref.watch(connectivityProvider);
