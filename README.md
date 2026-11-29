@@ -14,13 +14,12 @@ Melodia is a self-hosted music streaming application running entirely on our own
 
 ---
 
-## Security & Silent Login Notice (Phase 3–7)
+## Authentication & OAuth (Phase 8)
 
-During active development phases (Phases 3–7), interactive sign-in screens are paused to accelerate feature development.
-- **The backend remains strictly multi-user and token-authenticated.** Every table is keyed by `user_id`, and endpoints enforce resource ownership (returning 404 for resources owned by others). **There is NO auth-bypass switch.**
-- The client authenticates silently as a built-in account via `SilentAuthStrategy` using values supplied through `--dart-define` or `client/dart_defines.json` (which is **strictly gitignored**).
-- **Safety Guard:** Release builds will refuse to start with `SilentAuthStrategy` unless explicitly opted-in with `--dart-define=ALLOW_SILENT_LOGIN_IN_RELEASE=true`.
-- **Public Deployment Warning:** Never deploy release builds containing hardcoded `--dart-define` credentials to a publicly accessible server. Anyone with access to the client binary/web bundle could extract the compiled-in credentials. Multi-user sign-in screens and public account management return in Phase 8.
+Melodia uses your own FastAPI backend as the single authority for accounts, sessions, and user data:
+- **Email & Password:** Argon2id password hashing, HS256 access tokens, and rotating SHA-256 refresh tokens with reuse detection (`POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`).
+- **Google & Spotify (Optional, via Supabase Auth broker):** Configured via `SUPABASE_URL` and `OAUTH_PROVIDERS=google,spotify` on the backend (`OAUTH_MAX_TOKEN_AGE_SECONDS=600`, `OAUTH_JWKS_CACHE_SECONDS=3600`, optional legacy `SUPABASE_JWT_SECRET`) and public `SUPABASE_URL` + `SUPABASE_ANON_KEY` in `client/dart_defines.json`. See [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) for the full setup guide.
+- **No Embedded Credentials:** Release builds never embed account credentials or silent-login flags. Optional `DEV_LOGIN_EMAIL` / `DEV_LOGIN_PASSWORD` defines are strictly gated behind `kDebugMode` and verified absent from release bundles by `client/tool/check_no_embedded_credentials.sh` (`.ps1`).
 
 ---
 

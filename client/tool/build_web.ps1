@@ -1,5 +1,4 @@
 param(
-    [switch]$AllowSilentLogin,
     [string]$DartDefinesFile = "dart_defines.json"
 )
 
@@ -24,18 +23,25 @@ try {
         exit 1
     }
 
-    $hasSilentCreds = (-not [string]::IsNullOrWhiteSpace([string]$defines.LOCAL_EMAIL)) -or (-not [string]::IsNullOrWhiteSpace([string]$defines.LOCAL_PASSWORD))
-    if ($hasSilentCreds) {
-        Write-Warning "LOCAL_EMAIL / LOCAL_PASSWORD are set in $DartDefinesFile. Web release builds bake --dart-define values into the public JS bundle!"
-        if (-not $AllowSilentLogin) {
-            Write-Error "Refusing to build web release with silent-login credentials. Remove LOCAL_EMAIL/LOCAL_PASSWORD or pass -AllowSilentLogin."
-            exit 1
-        }
+    $hasForbiddenCreds = (
+        (-not [string]::IsNullOrWhiteSpace([string]$defines.LOCAL_EMAIL)) -or
+        (-not [string]::IsNullOrWhiteSpace([string]$defines.LOCAL_PASSWORD)) -or
+        (-not [string]::IsNullOrWhiteSpace([string]$defines.DEV_LOGIN_EMAIL)) -or
+        (-not [string]::IsNullOrWhiteSpace([string]$defines.DEV_LOGIN_PASSWORD)) -or
+        ($null -ne $defines.ALLOW_SILENT_LOGIN_IN_RELEASE)
+    )
+    if ($hasForbiddenCreds) {
+        Write-Error "Refusing to build web release with embedded credentials (LOCAL_* / DEV_LOGIN_* / ALLOW_SILENT_LOGIN_IN_RELEASE) in $DartDefinesFile."
+        exit 1
     }
 
     Write-Host "Building Flutter Web (release)..."
     flutter build web --release --dart-define-from-file="$DartDefinesFile"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    & (Join-Path $PSScriptRoot "check_no_embedded_credentials.ps1")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
     Write-Host "Web release built in: $(Join-Path $ClientDir 'build\web')"
 } finally {
     Pop-Location

@@ -14,6 +14,13 @@ void setApiUrl(String newUrl) {
 
 const appName = String.fromEnvironment('APP_NAME', defaultValue: 'Melodia');
 
+const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+
+/// True when Supabase Auth broker defines are provided.
+bool get isOAuthBrokerConfigured =>
+    supabaseUrl.trim().isNotEmpty && supabaseAnonKey.trim().isNotEmpty;
+
 /// Validates whether a URL is a non-loopback production server URL.
 bool isProductionUrl(String url) {
   if (url.isEmpty) return false;

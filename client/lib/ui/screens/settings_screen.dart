@@ -9,6 +9,7 @@ import '../../player/autoplay_controller.dart';
 import '../../player/prefetch_coordinator.dart';
 import '../../theme/theme_controller.dart';
 import '../../theme/tokens.dart';
+import '../widgets/account_settings_section.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -110,6 +111,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           vertical: MelodiaTokens.spacingMd,
         ),
         children: [
+          // 0. ACCOUNT
+          _buildSectionHeader(tokens, 'ACCOUNT'),
+          const AccountSettingsSection(),
+          const SizedBox(height: MelodiaTokens.spacingXl),
+
           // 1. APPEARANCE
           _buildSectionHeader(tokens, 'APPEARANCE'),
           Container(
