@@ -93,7 +93,7 @@ class AuthApi {
 
   /// Revokes all active refresh tokens for the signed-in user.
   Future<void> logoutAll() async {
-    await _client.post('/auth/logout-all', const {});
+    await _client.post('/auth/logout-all', const <String, dynamic>{});
   }
 
   /// Updates the signed-in user's display name.

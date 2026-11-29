@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../api/auth_api.dart';
 import '../../api/errors.dart';
 import '../../api/models.dart';
+import '../../core/brand.dart';
 import '../../session/oauth_broker.dart';
 import '../../session/session_controller.dart';
 import '../../theme/tokens.dart';
@@ -475,7 +476,7 @@ class _AccountSettingsSectionState
                             : Icons.graphic_eq_rounded,
                         size: 20,
                         color: kind == OAuthProviderKind.spotify
-                            ? const Color(0xFF1DB954)
+                            ? AppBrand.spotifyGreen
                             : tokens.text,
                       ),
                       const SizedBox(width: MelodiaTokens.spacingSm),

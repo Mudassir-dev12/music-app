@@ -264,7 +264,7 @@ class _OAuthProviderButton extends StatelessWidget {
                         : Icons.graphic_eq_rounded,
                     size: 22,
                     color: provider == OAuthProviderKind.spotify
-                        ? const Color(0xFF1DB954)
+                        ? AppBrand.spotifyGreen
                         : tokens.text,
                   ),
                   const SizedBox(width: MelodiaTokens.spacingSm),

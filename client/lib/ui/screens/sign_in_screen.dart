@@ -176,18 +176,17 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   onPressed: busy ? null : _submitEmail,
                   style: FilledButton.styleFrom(
                     backgroundColor: tokens.accent,
-                    foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
                     ),
                   ),
                   child: _submitting
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: Theme.of(context).colorScheme.onPrimary,
                           ),
                         )
                       : const Text('Sign In'),
