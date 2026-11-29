@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'core/brand.dart';
 import 'core/config.dart' as config;
+import 'core/connectivity/connectivity_controller.dart';
 import 'player/history_outbox.dart';
 import 'player/persistence.dart';
 import 'player/player_controller.dart';
@@ -177,6 +178,11 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
       onInactive: _flushSession,
       onDetach: _flushSession,
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(connectivityProvider.notifier).startConnectivityListener();
+      }
+    });
   }
 
   void _flushSession() {
@@ -304,14 +310,25 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
 
     if (session.error != null) {
       final err = session.error!;
-      final isNetwork = err.contains('NetworkError') ||
-          err.toLowerCase().contains('connection') ||
-          err.toLowerCase().contains('socket') ||
-          err.toLowerCase().contains('timeout');
+      final errLower = err.toLowerCase();
+      final connectivity = ref.watch(connectivityProvider);
+      final isNoInternet =
+          connectivity.status == ConnectivityStatus.noInternet ||
+              errLower.contains('failed host lookup') ||
+              errLower.contains('network is unreachable') ||
+              errLower.contains('no address associated with hostname') ||
+              errLower.contains('no route to host');
+      final isNetwork = isNoInternet ||
+          err.contains('NetworkError') ||
+          errLower.contains('connection') ||
+          errLower.contains('socket') ||
+          errLower.contains('timeout');
 
-      final displayMessage = isNetwork
-          ? "Can't reach the music server. Check your connection; we'll keep trying."
-          : err;
+      final displayMessage = isNoInternet
+          ? 'Please reconnect your Wi-Fi or mobile data and try again.'
+          : isNetwork
+              ? "Can't reach the music server. Check your connection; we'll keep trying."
+              : err;
 
       return MaterialApp(
         title: 'Melodia',
@@ -335,17 +352,21 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          isNetwork
-                              ? Icons.cloud_off_rounded
-                              : Icons.error_outline_rounded,
+                          isNoInternet
+                              ? Icons.wifi_off_rounded
+                              : isNetwork
+                                  ? Icons.cloud_off_rounded
+                                  : Icons.error_outline_rounded,
                           size: 56,
                           color: MelodiaTokens.dark.accent,
                         ),
                         const SizedBox(height: MelodiaTokens.spacingLg),
                         Text(
-                          isNetwork
-                              ? "Can't Reach Server"
-                              : 'Configuration Error',
+                          isNoInternet
+                              ? 'No Internet Connection'
+                              : isNetwork
+                                  ? "Can't Reach Server"
+                                  : 'Configuration Error',
                           textAlign: TextAlign.center,
                           style: MelodiaTokens.title3.copyWith(
                             color: MelodiaTokens.dark.text,

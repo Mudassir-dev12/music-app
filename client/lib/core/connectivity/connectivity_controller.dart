@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -54,6 +55,7 @@ final connectivityProvider =
 
 class ConnectivityController extends Notifier<ConnectivityState> {
   Timer? _probeTimer;
+  StreamSubscription<List<ConnectivityResult>>? _connSub;
   DateTime? _failureStartTime;
   int _backoffIndex = 0;
   bool _isProbing = false;
@@ -69,8 +71,29 @@ class ConnectivityController extends Notifier<ConnectivityState> {
   ConnectivityState build() {
     ref.onDispose(() {
       _probeTimer?.cancel();
+      _connSub?.cancel();
     });
     return const ConnectivityState(status: ConnectivityStatus.online);
+  }
+
+  /// Starts listening to OS Wi-Fi/mobile connectivity changes (call from app root).
+  void startConnectivityListener() {
+    if (_connSub != null) return;
+    try {
+      _connSub = Connectivity().onConnectivityChanged.listen((results) {
+        final hasNetwork = results.any((r) => r != ConnectivityResult.none);
+        if (!hasNetwork) {
+          state = state.copyWith(
+            status: ConnectivityStatus.noInternet,
+            lastChecked: DateTime.now(),
+          );
+        } else if (state.status == ConnectivityStatus.noInternet) {
+          unawaited(retryNow());
+        }
+      });
+    } catch (_) {
+      // Ignore in widget tests without platform connectivity plugin.
+    }
   }
 
   /// Reports a network or server failure from an API request.
@@ -83,7 +106,8 @@ class ConnectivityController extends Notifier<ConnectivityState> {
     final isDeviceOffline = errStr.contains('network is unreachable') ||
         errStr.contains('no route to host') ||
         errStr.contains('no address associated with hostname') ||
-        errStr.contains('nodename nor servname provided');
+        errStr.contains('nodename nor servname provided') ||
+        errStr.contains('failed host lookup');
 
     final newStatus = isDeviceOffline
         ? ConnectivityStatus.noInternet
@@ -97,7 +121,23 @@ class ConnectivityController extends Notifier<ConnectivityState> {
       lastChecked: now,
     );
 
+    if (!isDeviceOffline) {
+      unawaited(_checkDeviceOfflineAndUpdate());
+    }
     _scheduleNextProbe();
+  }
+
+  Future<void> _checkDeviceOfflineAndUpdate() async {
+    try {
+      final results = await Connectivity().checkConnectivity();
+      final hasNetwork = results.any((r) => r != ConnectivityResult.none);
+      if (!hasNetwork) {
+        state = state.copyWith(
+          status: ConnectivityStatus.noInternet,
+          lastChecked: DateTime.now(),
+        );
+      }
+    } catch (_) {}
   }
 
   void _scheduleNextProbe() {

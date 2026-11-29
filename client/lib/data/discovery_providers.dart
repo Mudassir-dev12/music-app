@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/discovery_api.dart';
 import '../api/discovery_models.dart';
@@ -84,16 +86,54 @@ class _ConcurrencyGate {
   }
 }
 
+const _kCategoryThumbsPrefsKey = 'browse_category_thumbs_v1';
+Map<String, String>? _memCategoryThumbs;
+
+Future<Map<String, String>> _loadCategoryThumbCache() async {
+  if (_memCategoryThumbs != null) return _memCategoryThumbs!;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_kCategoryThumbsPrefsKey);
+    if (raw != null && raw.isNotEmpty) {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      _memCategoryThumbs = decoded.map((k, v) => MapEntry(k, v.toString()));
+      return _memCategoryThumbs!;
+    }
+  } catch (_) {}
+  _memCategoryThumbs = <String, String>{};
+  return _memCategoryThumbs!;
+}
+
+Future<void> _saveCategoryThumb(String params, String url) async {
+  try {
+    final cache = await _loadCategoryThumbCache();
+    cache[params] = url;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_kCategoryThumbsPrefsKey, jsonEncode(cache));
+  } catch (_) {}
+}
+
 /// Cached first cover thumbnail for a mood/genre category card on Browse.
+/// Reads persisted URLs from SharedPreferences first so already-seen
+/// categories load from phone cache without hitting the server again.
 final categoryThumbnailProvider =
     FutureProvider.family<String?, String>((ref, params) async {
   if (params.isEmpty) return null;
+
+  final cache = await _loadCategoryThumbCache();
+  final cached = cache[params];
+  if (cached != null && cached.isNotEmpty) {
+    ref.keepAlive();
+    return cached;
+  }
+
   try {
     final items = await _thumbQueue.run(
       () => ref.watch(moodPlaylistsProvider(params).future),
     );
     for (final item in items) {
       if (item.thumbnail != null && item.thumbnail!.isNotEmpty) {
+        await _saveCategoryThumb(params, item.thumbnail!);
         ref.keepAlive();
         return item.thumbnail;
       }

@@ -20,13 +20,14 @@ class ConnectionStatusBanner extends ConsumerWidget {
     }
 
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
-    final isOffline = connectivity.status == ConnectivityStatus.noInternet || isOfflineMode;
+    final isNoInternet = connectivity.status == ConnectivityStatus.noInternet;
+    final isOffline = isNoInternet || isOfflineMode;
 
     String bannerText;
     if (isOfflineMode) {
       bannerText = 'Offline mode \u2014 showing downloaded music only';
-    } else if (isOffline) {
-      bannerText = "You're offline";
+    } else if (isNoInternet) {
+      bannerText = 'No internet connection. Reconnect Wi-Fi or mobile data.';
     } else {
       bannerText = "Can't reach the music server. Trying again...";
     }
@@ -43,7 +44,11 @@ class ConnectionStatusBanner extends ConsumerWidget {
         child: Row(
           children: [
             Icon(
-              isOffline ? Icons.offline_pin_rounded : Icons.cloud_off_rounded,
+              isNoInternet
+                  ? Icons.wifi_off_rounded
+                  : isOfflineMode
+                      ? Icons.offline_pin_rounded
+                      : Icons.cloud_off_rounded,
               size: 16,
               color: isOffline ? tokens.accent : tokens.statusWarning,
             ),

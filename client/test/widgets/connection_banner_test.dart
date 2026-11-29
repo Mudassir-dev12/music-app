@@ -67,7 +67,10 @@ void main() {
       ),
     );
 
-    expect(find.text("You're offline"), findsOneWidget);
+    expect(
+      find.text('No internet connection. Reconnect Wi-Fi or mobile data.'),
+      findsOneWidget,
+    );
     expect(find.text('Retry'), findsNothing);
   });
 }
