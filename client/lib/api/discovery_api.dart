@@ -68,7 +68,7 @@ class DiscoveryApi {
     final encoded = Uri.encodeComponent(params);
     final res = await _client.get('/discover/moods/$encoded/playlists');
     if (res is Map<String, dynamic>) {
-      final items = res['playlists'] as List<dynamic>?;
+      final items = (res['items'] ?? res['playlists']) as List<dynamic>?;
       return items?.map((e) => MediaItem.fromJson(e as Map<String, dynamic>)).toList() ?? const [];
     }
     return const [];
