@@ -1,13 +1,10 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/discovery_providers.dart';
 import '../../theme/tokens.dart';
 
 /// Spotify-style mood/genre category card with vibrant background,
-/// top-left title, and a tilted bottom-right playlist cover image.
-class BrowseCategoryCard extends ConsumerWidget {
+/// top-left title, and a tilted bottom-right bundled static cover image.
+class BrowseCategoryCard extends StatelessWidget {
   const BrowseCategoryCard({
     super.key,
     required this.title,
@@ -18,6 +15,145 @@ class BrowseCategoryCard extends ConsumerWidget {
   final String title;
   final String params;
   final VoidCallback onTap;
+
+  static const List<String> _fallbackAssets = [
+    'assets/browse/pop.png',
+    'assets/browse/chill.png',
+    'assets/browse/energize.png',
+    'assets/browse/dance.png',
+    'assets/browse/hip_hop.png',
+    'assets/browse/feel_good.png',
+    'assets/browse/party.png',
+    'assets/browse/romance.png',
+    'assets/browse/rock.png',
+    'assets/browse/indie.png',
+  ];
+
+  String _assetForCategory(String name) {
+    final lower = name.toLowerCase();
+    if (lower.contains('chill') || lower.contains('lofi') || lower.contains('ambient')) {
+      return 'assets/browse/chill.png';
+    }
+    if (lower.contains('christmas') || lower.contains('holiday')) {
+      return 'assets/browse/christmas.png';
+    }
+    if (lower.contains('commute') || lower.contains('drive') || lower.contains('road')) {
+      return 'assets/browse/commute.png';
+    }
+    if (lower.contains('energiz') || lower.contains('energy')) {
+      return 'assets/browse/energize.png';
+    }
+    if (lower.contains('feel good') || lower.contains('happy') || lower.contains('good')) {
+      return 'assets/browse/feel_good.png';
+    }
+    if (lower.contains('focus') || lower.contains('study')) {
+      return 'assets/browse/focus.png';
+    }
+    if (lower.contains('gaming') || lower.contains('game')) {
+      return 'assets/browse/gaming.png';
+    }
+    if (lower.contains('hanukkah')) {
+      return 'assets/browse/hanukkah.png';
+    }
+    if (lower.contains('party') || lower.contains('club')) {
+      return 'assets/browse/party.png';
+    }
+    if (lower.contains('romance') || lower.contains('love')) {
+      return 'assets/browse/romance.png';
+    }
+    if (lower.contains('sad') || lower.contains('melancholy') || lower.contains('heartbreak')) {
+      return 'assets/browse/sad.png';
+    }
+    if (lower.contains('sleep') || lower.contains('bed') || lower.contains('night')) {
+      return 'assets/browse/sleep.png';
+    }
+    if (lower.contains('workout') || lower.contains('fitness') || lower.contains('gym')) {
+      return 'assets/browse/workout.png';
+    }
+    if (lower.contains('african') || lower.contains('afro')) {
+      return 'assets/browse/african.png';
+    }
+    if (lower.contains('arabic') || lower.contains('middle east')) {
+      return 'assets/browse/arabic.png';
+    }
+    if (lower.contains('blues')) {
+      return 'assets/browse/blues.png';
+    }
+    if (lower.contains('bollywood') || lower.contains('indian') || lower.contains('hindi')) {
+      return 'assets/browse/bollywood.png';
+    }
+    if (lower.contains('brazil') || lower.contains('samba') || lower.contains('sertanejo')) {
+      return 'assets/browse/brazilian.png';
+    }
+    if (lower.contains('christian') || lower.contains('gospel')) {
+      return 'assets/browse/christian.png';
+    }
+    if (lower.contains('classical') || lower.contains('opera')) {
+      return 'assets/browse/classical.png';
+    }
+    if (lower.contains('country') || lower.contains('americana')) {
+      return 'assets/browse/country.png';
+    }
+    if (lower.contains('dance') || lower.contains('electronic') || lower.contains('edm')) {
+      return 'assets/browse/dance.png';
+    }
+    if (lower.contains('decade') || lower.contains('80s') || lower.contains('90s') || lower.contains('70s')) {
+      return 'assets/browse/decades.png';
+    }
+    if (lower.contains('desi')) {
+      return 'assets/browse/desi.png';
+    }
+    if (lower.contains('folk') || lower.contains('acoustic')) {
+      return 'assets/browse/folk.png';
+    }
+    if (lower.contains('hip') || lower.contains('rap')) {
+      return 'assets/browse/hip_hop.png';
+    }
+    if (lower.contains('indie') || lower.contains('alt')) {
+      return 'assets/browse/indie.png';
+    }
+    if (lower.contains('jazz')) {
+      return 'assets/browse/jazz.png';
+    }
+    if (lower.contains('j-pop') || lower.contains('jpop') || lower.contains('japanese')) {
+      return 'assets/browse/jpop.png';
+    }
+    if (lower.contains('k-pop') || lower.contains('kpop') || lower.contains('korean')) {
+      return 'assets/browse/kpop.png';
+    }
+    if (lower.contains('latin') || lower.contains('reggaeton') || lower.contains('salsa')) {
+      return 'assets/browse/latin.png';
+    }
+    if (lower.contains('metal') || lower.contains('punk')) {
+      return 'assets/browse/metal.png';
+    }
+    if (lower.contains('punjabi')) {
+      return 'assets/browse/punjabi.png';
+    }
+    if (lower.contains('r&b') || lower.contains('rnb')) {
+      return 'assets/browse/rnb.png';
+    }
+    if (lower.contains('reggae') || lower.contains('caribbean')) {
+      return 'assets/browse/reggae.png';
+    }
+    if (lower.contains('rock')) {
+      return 'assets/browse/rock.png';
+    }
+    if (lower.contains('soul') || lower.contains('funk')) {
+      return 'assets/browse/soul.png';
+    }
+    if (lower.contains('soundtrack') || lower.contains('film') || lower.contains('musical')) {
+      return 'assets/browse/soundtracks.png';
+    }
+    if (lower.contains('chart') || lower.contains('top')) {
+      return 'assets/browse/charts.png';
+    }
+    if (lower.contains('pop')) {
+      return 'assets/browse/pop.png';
+    }
+    final hash = name.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7fffffff);
+    return _fallbackAssets[hash % _fallbackAssets.length];
+  }
 
   Color _cardColor(String name) {
     final lower = name.toLowerCase();
@@ -85,31 +221,11 @@ class BrowseCategoryCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
     final onPrimary = Theme.of(context).colorScheme.onPrimary;
     final bgColor = _cardColor(title);
-    final badgeAccent = HSVColor.fromColor(bgColor)
-        .withSaturation(0.45)
-        .withValue(0.95)
-        .toColor();
-    final badgeDark = HSVColor.fromColor(bgColor)
-        .withValue(0.28)
-        .toColor();
-    final thumbAsync = (params.isNotEmpty || title.isNotEmpty)
-        ? ref.watch(categoryThumbnailProvider((params: params, title: title)))
-        : const AsyncValue<String?>.data(null);
-    final thumbUrl = thumbAsync.valueOrNull;
-
-    final placeholderBox = Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [badgeAccent, badgeDark],
-        ),
-      ),
-    );
+    final assetPath = _assetForCategory(title);
 
     return Semantics(
       button: true,
@@ -126,7 +242,7 @@ class BrowseCategoryCard extends ConsumerWidget {
             borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
             child: Stack(
               children: [
-                // Tilted bottom-right playlist cover image (matches reference pic 2)
+                // Tilted bottom-right bundled static cover image
                 Positioned(
                   right: -6,
                   bottom: -6,
@@ -141,16 +257,12 @@ class BrowseCategoryCard extends ConsumerWidget {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(MelodiaTokens.radiusArtworkSm + 2),
-                        child: thumbUrl != null && thumbUrl.isNotEmpty
-                            ? CachedNetworkImage(
-                                imageUrl: thumbUrl,
-                                fit: BoxFit.cover,
-                                memCacheWidth: 160,
-                                memCacheHeight: 160,
-                                placeholder: (_, __) => placeholderBox,
-                                errorWidget: (_, __, ___) => placeholderBox,
-                              )
-                            : placeholderBox,
+                        child: Image.asset(
+                          assetPath,
+                          fit: BoxFit.cover,
+                          cacheWidth: 160,
+                          cacheHeight: 160,
+                        ),
                       ),
                     ),
                   ),
