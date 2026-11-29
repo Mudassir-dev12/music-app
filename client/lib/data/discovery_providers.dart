@@ -60,7 +60,7 @@ final moodPlaylistsProvider =
   return ref.watch(discoveryApiProvider).getMoodPlaylists(params);
 });
 
-final _thumbQueue = _ConcurrencyGate(maxConcurrent: 3);
+final _thumbQueue = _ConcurrencyGate(maxConcurrent: 5);
 
 class _ConcurrencyGate {
   _ConcurrencyGate({required this.maxConcurrent});
@@ -116,30 +116,58 @@ Future<void> _saveCategoryThumb(String params, String url) async {
 /// Cached first cover thumbnail for a mood/genre category card on Browse.
 /// Reads persisted URLs from SharedPreferences first so already-seen
 /// categories load from phone cache without hitting the server again.
-final categoryThumbnailProvider =
-    FutureProvider.family<String?, String>((ref, params) async {
-  if (params.isEmpty) return null;
+/// Falls back to playlist search by category title if mood playlists are
+/// unavailable (e.g., certain Genre params).
+final categoryThumbnailProvider = FutureProvider.family<String?,
+    ({String params, String title})>((ref, arg) async {
+  final cacheKey = arg.params.isNotEmpty ? arg.params : arg.title;
+  if (cacheKey.isEmpty) return null;
 
   final cache = await _loadCategoryThumbCache();
-  final cached = cache[params];
+  final cached = cache[cacheKey];
   if (cached != null && cached.isNotEmpty) {
     ref.keepAlive();
     return cached;
   }
 
-  try {
-    final items = await _thumbQueue.run(
-      () => ref.watch(moodPlaylistsProvider(params).future),
-    );
-    for (final item in items) {
-      if (item.thumbnail != null && item.thumbnail!.isNotEmpty) {
-        await _saveCategoryThumb(params, item.thumbnail!);
-        ref.keepAlive();
-        return item.thumbnail;
+  String? foundUrl;
+  if (arg.params.isNotEmpty) {
+    try {
+      final items = await _thumbQueue.run(
+        () => ref.watch(moodPlaylistsProvider(arg.params).future),
+      );
+      for (final item in items) {
+        if (item.thumbnail != null && item.thumbnail!.isNotEmpty) {
+          foundUrl = item.thumbnail;
+          break;
+        }
       }
+    } catch (_) {
+      // Fall through to searchFilter fallback.
     }
-  } catch (_) {
-    // Do not keepAlive on error so subsequent visits can retry.
+  }
+
+  if (foundUrl == null && arg.title.trim().isNotEmpty) {
+    try {
+      final api = ref.watch(discoveryApiProvider);
+      final searchRes = await _thumbQueue.run(
+        () => api.searchFilter(arg.title.trim(), 'playlists'),
+      );
+      for (final item in searchRes.results) {
+        if (item.thumbnail != null && item.thumbnail!.isNotEmpty) {
+          foundUrl = item.thumbnail;
+          break;
+        }
+      }
+    } catch (_) {
+      // Do not keepAlive on error so subsequent visits can retry.
+    }
+  }
+
+  if (foundUrl != null && foundUrl.isNotEmpty) {
+    await _saveCategoryThumb(cacheKey, foundUrl);
+    ref.keepAlive();
+    return foundUrl;
   }
   return null;
 });

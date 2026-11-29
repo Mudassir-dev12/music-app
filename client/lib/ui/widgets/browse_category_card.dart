@@ -96,8 +96,8 @@ class BrowseCategoryCard extends ConsumerWidget {
     final badgeDark = HSVColor.fromColor(bgColor)
         .withValue(0.28)
         .toColor();
-    final thumbAsync = params.isNotEmpty
-        ? ref.watch(categoryThumbnailProvider(params))
+    final thumbAsync = (params.isNotEmpty || title.isNotEmpty)
+        ? ref.watch(categoryThumbnailProvider((params: params, title: title)))
         : const AsyncValue<String?>.data(null);
     final thumbUrl = thumbAsync.valueOrNull;
 
