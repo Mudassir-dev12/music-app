@@ -242,6 +242,13 @@ class HistoryItem {
         listenedSeconds: json['listened_seconds'] as int,
         track: Track.fromJson(json['track'] as Map<String, dynamic>),
       );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'played_at': playedAt.toIso8601String(),
+        'listened_seconds': listenedSeconds,
+        'track': track.toJson(),
+      };
 }
 
 /// A liked track item.
@@ -258,6 +265,11 @@ class LikedItem {
         likedAt: DateTime.parse(json['liked_at'] as String),
         track: Track.fromJson(json['track'] as Map<String, dynamic>),
       );
+
+  Map<String, dynamic> toJson() => {
+        'liked_at': likedAt.toIso8601String(),
+        'track': track.toJson(),
+      };
 }
 
 /// Playlist summary item.

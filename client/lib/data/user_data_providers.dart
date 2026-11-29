@@ -18,14 +18,47 @@ final likedIdsProvider =
     AsyncNotifierProvider<LikedIdsNotifier, Set<String>>(LikedIdsNotifier.new);
 
 class LikedIdsNotifier extends AsyncNotifier<Set<String>> {
+  String get _userId => ref.read(sessionProvider).user?.id ?? 'default';
+
+  Future<void> _saveCache(Set<String> ids) async {
+    await ref.read(offlineCacheServiceProvider).save<Map<String, dynamic>>(
+      endpoint: 'liked_ids',
+      userId: _userId,
+      data: {'ids': ids.toList()},
+    );
+  }
+
+  Future<Set<String>?> _loadCache() async {
+    final cached = await ref.read(offlineCacheServiceProvider).load(
+      endpoint: 'liked_ids',
+      userId: _userId,
+    );
+    if (cached == null) return null;
+    final raw = cached.data['ids'] as List<dynamic>?;
+    return raw?.map((e) => e.toString()).toSet();
+  }
+
   @override
   Future<Set<String>> build() async {
     final isSignedIn = ref.watch(isSignedInProvider);
     if (!isSignedIn) return <String>{};
 
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider);
+    if (isOffline) {
+      return (await _loadCache()) ?? <String>{};
+    }
+
     final api = ref.read(userApiProvider);
-    final ids = await api.getLikedIds();
-    return ids.toSet();
+    try {
+      final ids = (await api.getLikedIds()).toSet();
+      await _saveCache(ids);
+      return ids;
+    } catch (_) {
+      final cached = await _loadCache();
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 
   /// Optimistically toggles like state for [trackOrVideoId] (either a [Track] or a [String] videoId).
@@ -353,22 +386,51 @@ final recentProvider =
     AsyncNotifierProvider<RecentNotifier, List<Track>>(RecentNotifier.new);
 
 class RecentNotifier extends AsyncNotifier<List<Track>> {
+  String get _userId => ref.read(sessionProvider).user?.id ?? 'default';
+
+  Future<void> _saveCache(List<Track> list) async {
+    await ref.read(offlineCacheServiceProvider).save<Map<String, dynamic>>(
+      endpoint: 'recent',
+      userId: _userId,
+      data: {'items': list.map((t) => t.toJson()).toList()},
+    );
+  }
+
+  Future<List<Track>?> _loadCache() async {
+    final cached = await ref.read(offlineCacheServiceProvider).load(
+      endpoint: 'recent',
+      userId: _userId,
+    );
+    if (cached == null) return null;
+    final raw = cached.data['items'] as List<dynamic>?;
+    return raw?.map((e) => Track.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
   @override
   Future<List<Track>> build() async {
     final isSignedIn = ref.watch(isSignedInProvider);
     if (!isSignedIn) return <Track>[];
 
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider);
+    if (isOffline) {
+      return (await _loadCache()) ?? <Track>[];
+    }
+
     final api = ref.read(userApiProvider);
     try {
-      return await api.getRecent();
+      final list = await api.getRecent();
+      await _saveCache(list);
+      return list;
     } catch (_) {
-      return <Track>[];
+      return (await _loadCache()) ?? <Track>[];
     }
   }
 
   Future<void> refresh() async {
     final api = ref.read(userApiProvider);
     final data = await api.getRecent();
+    await _saveCache(data);
     state = AsyncData(data);
   }
 }
@@ -381,13 +443,52 @@ final historyProvider =
     AsyncNotifierProvider<HistoryNotifier, Page<HistoryItem>>(HistoryNotifier.new);
 
 class HistoryNotifier extends AsyncNotifier<Page<HistoryItem>> {
+  String get _userId => ref.read(sessionProvider).user?.id ?? 'default';
+
+  Future<void> _saveCache(List<HistoryItem> items) async {
+    await ref.read(offlineCacheServiceProvider).save<Map<String, dynamic>>(
+      endpoint: 'history',
+      userId: _userId,
+      data: {'items': items.map((it) => it.toJson()).toList()},
+    );
+  }
+
+  Future<Page<HistoryItem>?> _loadCache() async {
+    final cached = await ref.read(offlineCacheServiceProvider).load(
+      endpoint: 'history',
+      userId: _userId,
+    );
+    if (cached == null) return null;
+    final raw = cached.data['items'] as List<dynamic>?;
+    if (raw == null) return null;
+    return Page(
+      items: raw
+          .map((e) => HistoryItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
   @override
   Future<Page<HistoryItem>> build() async {
     final isSignedIn = ref.watch(isSignedInProvider);
     if (!isSignedIn) return const Page(items: []);
 
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider);
+    if (isOffline) {
+      return (await _loadCache()) ?? const Page(items: []);
+    }
+
     final api = ref.read(userApiProvider);
-    return await api.getHistory();
+    try {
+      final page = await api.getHistory();
+      await _saveCache(page.items);
+      return page;
+    } catch (_) {
+      final cached = await _loadCache();
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 
   Future<void> loadMore() async {
@@ -396,8 +497,10 @@ class HistoryNotifier extends AsyncNotifier<Page<HistoryItem>> {
 
     final api = ref.read(userApiProvider);
     final next = await api.getHistory(cursor: current.nextCursor);
+    final combined = [...current.items, ...next.items];
+    await _saveCache(combined);
     state = AsyncData(Page(
-      items: [...current.items, ...next.items],
+      items: combined,
       nextCursor: next.nextCursor,
     ));
   }
@@ -449,13 +552,52 @@ final likedSongsProvider =
     AsyncNotifierProvider<LikedSongsNotifier, Page<LikedItem>>(LikedSongsNotifier.new);
 
 class LikedSongsNotifier extends AsyncNotifier<Page<LikedItem>> {
+  String get _userId => ref.read(sessionProvider).user?.id ?? 'default';
+
+  Future<void> _saveCache(List<LikedItem> items) async {
+    await ref.read(offlineCacheServiceProvider).save<Map<String, dynamic>>(
+      endpoint: 'liked_songs',
+      userId: _userId,
+      data: {'items': items.map((it) => it.toJson()).toList()},
+    );
+  }
+
+  Future<Page<LikedItem>?> _loadCache() async {
+    final cached = await ref.read(offlineCacheServiceProvider).load(
+      endpoint: 'liked_songs',
+      userId: _userId,
+    );
+    if (cached == null) return null;
+    final raw = cached.data['items'] as List<dynamic>?;
+    if (raw == null) return null;
+    return Page(
+      items: raw
+          .map((e) => LikedItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
   @override
   Future<Page<LikedItem>> build() async {
     final isSignedIn = ref.watch(isSignedInProvider);
     if (!isSignedIn) return const Page(items: []);
 
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider);
+    if (isOffline) {
+      return (await _loadCache()) ?? const Page(items: []);
+    }
+
     final api = ref.read(userApiProvider);
-    return await api.getLikes();
+    try {
+      final page = await api.getLikes();
+      await _saveCache(page.items);
+      return page;
+    } catch (_) {
+      final cached = await _loadCache();
+      if (cached != null) return cached;
+      rethrow;
+    }
   }
 
   Future<void> loadMore() async {
@@ -464,14 +606,18 @@ class LikedSongsNotifier extends AsyncNotifier<Page<LikedItem>> {
 
     final api = ref.read(userApiProvider);
     final next = await api.getLikes(cursor: current.nextCursor);
+    final combined = [...current.items, ...next.items];
+    await _saveCache(combined);
     state = AsyncData(Page(
-      items: [...current.items, ...next.items],
+      items: combined,
       nextCursor: next.nextCursor,
     ));
   }
 
   Future<void> refresh() async {
     final api = ref.read(userApiProvider);
-    state = AsyncData(await api.getLikes());
+    final page = await api.getLikes();
+    await _saveCache(page.items);
+    state = AsyncData(page);
   }
 }
