@@ -25,6 +25,21 @@ try {
         exit 1
     }
 
+    $hasForbiddenCreds = (
+        (-not [string]::IsNullOrWhiteSpace([string]$defines.LOCAL_EMAIL)) -or
+        (-not [string]::IsNullOrWhiteSpace([string]$defines.LOCAL_PASSWORD)) -or
+        (-not [string]::IsNullOrWhiteSpace([string]$defines.DEV_LOGIN_EMAIL)) -or
+        (-not [string]::IsNullOrWhiteSpace([string]$defines.DEV_LOGIN_PASSWORD)) -or
+        ($null -ne $defines.ALLOW_SILENT_LOGIN_IN_RELEASE)
+    )
+    if ($hasForbiddenCreds) {
+        Write-Error "Refusing to build Android release with embedded credentials (LOCAL_* / DEV_LOGIN_* / ALLOW_SILENT_LOGIN_IN_RELEASE) in $DartDefinesFile."
+        exit 1
+    }
+
+    & (Join-Path $PSScriptRoot "check_no_embedded_credentials.ps1")
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
     $keyProps = Join-Path $ClientDir "android\key.properties"
     if (-not (Test-Path $keyProps) -and -not $AllowDebugSigning) {
         Write-Error "Missing android/key.properties. Create it from docs/RELEASE.md or pass -AllowDebugSigning for local testing."
