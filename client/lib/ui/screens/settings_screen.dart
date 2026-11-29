@@ -130,6 +130,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   width: double.infinity,
                   child: SegmentedButton<ThemeMode>(
                     style: SegmentedButton.styleFrom(
+                      side: BorderSide.none,
+                      backgroundColor: tokens.surface2,
+                      selectedBackgroundColor: tokens.accent.withValues(alpha: 0.16),
+                      selectedForegroundColor: tokens.accent,
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                     ),
                     segments: const [
@@ -226,6 +230,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: SegmentedButton<SmartPrefetchMode>(
+                          style: SegmentedButton.styleFrom(
+                            side: BorderSide.none,
+                            backgroundColor: tokens.surface2,
+                            selectedBackgroundColor: tokens.accent.withValues(alpha: 0.16),
+                            selectedForegroundColor: tokens.accent,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                          ),
                           segments: const [
                             ButtonSegment(
                               value: SmartPrefetchMode.off,
