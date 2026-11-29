@@ -17,10 +17,37 @@ import '../widgets/empty_state.dart';
 import '../widgets/error_state.dart';
 import '../widgets/track_row.dart';
 
-class YtPlaylistScreen extends ConsumerWidget {
+class YtPlaylistScreen extends ConsumerStatefulWidget {
   const YtPlaylistScreen({super.key, required this.playlistId});
 
   final String playlistId;
+
+  @override
+  ConsumerState<YtPlaylistScreen> createState() => _YtPlaylistScreenState();
+}
+
+class _YtPlaylistScreenState extends ConsumerState<YtPlaylistScreen> {
+  bool _isSearching = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
+
+  String get _sourceKey => 'ytplaylist:${widget.playlistId}';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      if (!_isSearching) {
+        _searchQuery = '';
+        _searchController.clear();
+      }
+    });
+  }
 
   String _formatTotalDuration(int totalSeconds) {
     if (totalSeconds <= 0) return '';
@@ -33,18 +60,16 @@ class YtPlaylistScreen extends ConsumerWidget {
     }
   }
 
-  bool _isPlaylistActive(WidgetRef ref, List<Track> tracks) {
-    final currentVid = ref.read(playerControllerProvider).queue.currentTrack?.videoId;
-    if (currentVid == null) return false;
-    return tracks.any((t) => t.videoId == currentVid);
+  bool _isPlaylistActive() {
+    return ref.read(playerControllerProvider).queue.sourceKey == _sourceKey;
   }
 
-  void _onPlayPausePressed(WidgetRef ref, List<Track> tracks) {
+  void _onPlayPausePressed(List<Track> tracks) {
     if (tracks.isEmpty) return;
     final controller = ref.read(playerControllerProvider.notifier);
     final playerState = ref.read(playerControllerProvider);
 
-    if (_isPlaylistActive(ref, tracks)) {
+    if (_isPlaylistActive()) {
       if (playerState.isPlaying) {
         controller.pause();
       } else {
@@ -54,27 +79,27 @@ class YtPlaylistScreen extends ConsumerWidget {
     }
 
     final startIdx = playerState.queue.shuffle ? Random().nextInt(tracks.length) : 0;
-    controller.playList(tracks, startIdx);
+    controller.playList(tracks, startIdx, sourceKey: _sourceKey);
   }
 
-  void _onShufflePressed(WidgetRef ref, List<Track> tracks) {
+  void _onShufflePressed(List<Track> tracks) {
     if (tracks.isEmpty) return;
     final controller = ref.read(playerControllerProvider.notifier);
 
-    if (_isPlaylistActive(ref, tracks)) {
+    if (_isPlaylistActive()) {
       controller.toggleShuffle();
       return;
     }
 
     controller.setShuffle(true);
     final startIdx = Random().nextInt(tracks.length);
-    controller.playList(tracks, startIdx);
+    controller.playList(tracks, startIdx, sourceKey: _sourceKey);
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
-    final playlistAsync = ref.watch(ytPlaylistDetailProvider(playlistId));
+    final playlistAsync = ref.watch(ytPlaylistDetailProvider(widget.playlistId));
 
     return Scaffold(
       backgroundColor: tokens.background,
@@ -85,6 +110,17 @@ class YtPlaylistScreen extends ConsumerWidget {
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: tokens.accent),
           onPressed: () => context.pop(),
         ),
+        actions: [
+          if (playlistAsync.valueOrNull != null)
+            IconButton(
+              tooltip: _isSearching ? 'Close search' : 'Search playlist',
+              icon: Icon(
+                _isSearching ? Icons.close_rounded : Icons.search_rounded,
+                color: tokens.accent,
+              ),
+              onPressed: _toggleSearch,
+            ),
+        ],
       ),
       body: playlistAsync.when(
         data: (pl) {
@@ -95,8 +131,62 @@ class YtPlaylistScreen extends ConsumerWidget {
             if (durStr.isNotEmpty) durStr,
           ].join(' • ');
 
+          final filteredTracks = _searchQuery.isEmpty
+              ? pl.tracks
+              : pl.tracks.where((t) {
+                  final q = _searchQuery.toLowerCase();
+                  return t.title.toLowerCase().contains(q) ||
+                      t.artist.toLowerCase().contains(q);
+                }).toList();
+
           return CustomScrollView(
             slivers: [
+              if (_isSearching)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(
+                      left: MelodiaTokens.spacingLg,
+                      right: MelodiaTokens.spacingLg,
+                      bottom: MelodiaTokens.spacingMd,
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      autofocus: true,
+                      style: MelodiaTokens.body.copyWith(color: tokens.text),
+                      decoration: InputDecoration(
+                        hintText: 'Find in playlist',
+                        hintStyle:
+                            MelodiaTokens.body.copyWith(color: tokens.textTertiary),
+                        prefixIcon:
+                            Icon(Icons.search_rounded, color: tokens.textSecondary),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(Icons.clear_rounded,
+                                    color: tokens.textSecondary),
+                                onPressed: () {
+                                  setState(() {
+                                    _searchQuery = '';
+                                    _searchController.clear();
+                                  });
+                                },
+                              )
+                            : null,
+                        filled: true,
+                        fillColor: tokens.surface,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: MelodiaTokens.spacingMd,
+                          vertical: MelodiaTokens.spacingSm,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius:
+                              BorderRadius.circular(MelodiaTokens.radiusCard),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                      onChanged: (val) => setState(() => _searchQuery = val.trim()),
+                    ),
+                  ),
+                ),
               // 1. Header
               SliverToBoxAdapter(
                 child: Padding(
@@ -196,10 +286,9 @@ class YtPlaylistScreen extends ConsumerWidget {
                               builder: (context) {
                                 final playerState = ref.watch(playerControllerProvider);
                                 final isShuffle = playerState.queue.shuffle;
-                                final currentVid = playerState.queue.currentTrack?.videoId;
-                                final isThisPlaylistPlaying = currentVid != null &&
-                                    pl.tracks.any((t) => t.videoId == currentVid) &&
-                                    playerState.isPlaying;
+                                final isThisPlaylistPlaying =
+                                    playerState.queue.sourceKey == _sourceKey &&
+                                        playerState.isPlaying;
                                 return Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -210,7 +299,7 @@ class YtPlaylistScreen extends ConsumerWidget {
                                         size: 24,
                                         color: isShuffle ? tokens.accent : tokens.textSecondary,
                                       ),
-                                      onPressed: () => _onShufflePressed(ref, pl.tracks),
+                                      onPressed: () => _onShufflePressed(pl.tracks),
                                     ),
                                     const SizedBox(width: MelodiaTokens.spacingSm),
                                     Material(
@@ -218,7 +307,7 @@ class YtPlaylistScreen extends ConsumerWidget {
                                       shape: const CircleBorder(),
                                       child: InkWell(
                                         customBorder: const CircleBorder(),
-                                        onTap: () => _onPlayPausePressed(ref, pl.tracks),
+                                        onTap: () => _onPlayPausePressed(pl.tracks),
                                         child: SizedBox(
                                           width: 48,
                                           height: 48,
@@ -245,31 +334,36 @@ class YtPlaylistScreen extends ConsumerWidget {
               ),
 
               // 2. Tracks List
-              if (pl.tracks.isEmpty)
-                const SliverFillRemaining(
+              if (filteredTracks.isEmpty)
+                SliverFillRemaining(
                   hasScrollBody: false,
                   child: EmptyState(
                     icon: Icons.music_off_rounded,
-                    title: 'No Tracks',
-                    subtitle: 'This playlist currently has no playable tracks.',
+                    title: _searchQuery.isNotEmpty ? 'No Matching Songs' : 'No Tracks',
+                    subtitle: _searchQuery.isNotEmpty
+                        ? 'No songs matching "$_searchQuery" in this playlist.'
+                        : 'This playlist currently has no playable tracks.',
                   ),
                 )
               else
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final track = pl.tracks[index];
+                      final track = filteredTracks[index];
                       return TrackRow(
                         track: track,
                         onTap: () {
+                          final realIdx =
+                              pl.tracks.indexWhere((t) => t.videoId == track.videoId);
                           ref.read(playerControllerProvider.notifier).playQueue(
                                 pl.tracks,
-                                initialIndex: index,
+                                initialIndex: realIdx >= 0 ? realIdx : 0,
+                                sourceKey: _sourceKey,
                               );
                         },
                       );
                     },
-                    childCount: pl.tracks.length,
+                    childCount: filteredTracks.length,
                   ),
                 ),
 
@@ -283,14 +377,14 @@ class YtPlaylistScreen extends ConsumerWidget {
             return Center(
               child: BusyBanner(
                 retryAfterSeconds: err.retryAfterSeconds,
-                onRetry: () => ref.invalidate(ytPlaylistDetailProvider(playlistId)),
+                onRetry: () => ref.invalidate(ytPlaylistDetailProvider(widget.playlistId)),
               ),
             );
           }
           return Center(
             child: ErrorState(
               message: 'Failed to load playlist.',
-              onRetry: () => ref.invalidate(ytPlaylistDetailProvider(playlistId)),
+              onRetry: () => ref.invalidate(ytPlaylistDetailProvider(widget.playlistId)),
             ),
           );
         },

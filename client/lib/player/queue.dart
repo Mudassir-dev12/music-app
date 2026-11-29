@@ -21,6 +21,7 @@ class QueueState {
     required this.shuffle,
     required this.repeat,
     required List<Track> originalOrder,
+    this.sourceKey,
   }) : _originalOrder = originalOrder;
 
   final List<Track> queue;
@@ -30,6 +31,7 @@ class QueueState {
   final bool shuffle;
   final RepeatMode repeat;
   final List<Track> _originalOrder;
+  final String? sourceKey;
 
   Track? get currentTrack =>
       currentIndex >= 0 && currentIndex < queue.length
@@ -47,6 +49,8 @@ class QueueState {
     bool? shuffle,
     RepeatMode? repeat,
     List<Track>? originalOrder,
+    String? sourceKey,
+    bool clearSourceKey = false,
   }) {
     return QueueState(
       queue: queue ?? this.queue,
@@ -56,6 +60,7 @@ class QueueState {
       shuffle: shuffle ?? this.shuffle,
       repeat: repeat ?? this.repeat,
       originalOrder: originalOrder ?? _originalOrder,
+      sourceKey: clearSourceKey ? null : (sourceKey ?? this.sourceKey),
     );
   }
 
@@ -99,8 +104,9 @@ List<Track> _addToHistory(List<Track> history, Track track) {
 QueueState playList(
   QueueState state,
   List<Track> tracks,
-  int startIndex,
-) {
+  int startIndex, {
+  String? sourceKey,
+}) {
   if (tracks.isEmpty) return state;
   final clampedIndex = startIndex.clamp(0, tracks.length - 1);
 
@@ -111,6 +117,8 @@ QueueState playList(
       playNextQueue: const [],
       history: const [],
       originalOrder: List.unmodifiable(tracks),
+      sourceKey: sourceKey,
+      clearSourceKey: sourceKey == null,
     );
   }
 
@@ -129,6 +137,8 @@ QueueState playList(
     playNextQueue: const [],
     history: const [],
     originalOrder: List.unmodifiable(tracks),
+    sourceKey: sourceKey,
+    clearSourceKey: sourceKey == null,
   );
 }
 

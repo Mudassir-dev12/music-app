@@ -32,6 +32,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _isEditing = false;
   final TextEditingController _nameController = TextEditingController();
+  bool _isSearching = false;
+  String _searchQuery = '';
+  final TextEditingController _searchController = TextEditingController();
 
   // Temporary list for pending undo swipe removals
   final Set<String> _pendingRemovals = {};
@@ -50,6 +53,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     }
     _scrollController.dispose();
     _nameController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
@@ -192,18 +196,16 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
     descCtrl.dispose();
   }
 
-  bool _isPlaylistActive(List<Track> tracks) {
-    final currentVid = ref.read(playerControllerProvider).queue.currentTrack?.videoId;
-    if (currentVid == null) return false;
-    return tracks.any((t) => t.videoId == currentVid);
+  bool _isPlaylistActive(String sourceKey) {
+    return ref.read(playerControllerProvider).queue.sourceKey == sourceKey;
   }
 
-  void _onPlayPausePressed(List<Track> tracks) {
+  void _onPlayPausePressed(List<Track> tracks, String sourceKey) {
     if (tracks.isEmpty) return;
     final controller = ref.read(playerControllerProvider.notifier);
     final playerState = ref.read(playerControllerProvider);
 
-    if (_isPlaylistActive(tracks)) {
+    if (_isPlaylistActive(sourceKey)) {
       if (playerState.isPlaying) {
         controller.pause();
       } else {
@@ -214,21 +216,75 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
 
     final isShuffle = playerState.queue.shuffle;
     final startIdx = isShuffle ? Random().nextInt(tracks.length) : 0;
-    controller.playList(tracks, startIdx);
+    controller.playList(tracks, startIdx, sourceKey: sourceKey);
   }
 
-  void _onShufflePressed(List<Track> tracks) {
+  void _onShufflePressed(List<Track> tracks, String sourceKey) {
     if (tracks.isEmpty) return;
     final controller = ref.read(playerControllerProvider.notifier);
 
-    if (_isPlaylistActive(tracks)) {
+    if (_isPlaylistActive(sourceKey)) {
       controller.toggleShuffle();
       return;
     }
 
     controller.setShuffle(true);
     final startIdx = Random().nextInt(tracks.length);
-    controller.playList(tracks, startIdx);
+    controller.playList(tracks, startIdx, sourceKey: sourceKey);
+  }
+
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      if (!_isSearching) {
+        _searchQuery = '';
+        _searchController.clear();
+      }
+    });
+  }
+
+  Widget _buildSearchBarSliver(MelodiaTokens tokens) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.only(
+          left: MelodiaTokens.spacingLg,
+          right: MelodiaTokens.spacingLg,
+          bottom: MelodiaTokens.spacingMd,
+        ),
+        child: TextField(
+          controller: _searchController,
+          autofocus: true,
+          style: MelodiaTokens.body.copyWith(color: tokens.text),
+          decoration: InputDecoration(
+            hintText: 'Find in playlist',
+            hintStyle: MelodiaTokens.body.copyWith(color: tokens.textTertiary),
+            prefixIcon: Icon(Icons.search_rounded, color: tokens.textSecondary),
+            suffixIcon: _searchQuery.isNotEmpty
+                ? IconButton(
+                    icon: Icon(Icons.clear_rounded, color: tokens.textSecondary),
+                    onPressed: () {
+                      setState(() {
+                        _searchQuery = '';
+                        _searchController.clear();
+                      });
+                    },
+                  )
+                : null,
+            filled: true,
+            fillColor: tokens.surface,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: MelodiaTokens.spacingMd,
+              vertical: MelodiaTokens.spacingSm,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
+              borderSide: BorderSide.none,
+            ),
+          ),
+          onChanged: (val) => setState(() => _searchQuery = val.trim()),
+        ),
+      ),
+    );
   }
 
   Future<void> _showDeletePlaylistDialog(PlaylistDetail pl) async {
@@ -362,6 +418,14 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         ),
         actions: [
           if (detailAsync.valueOrNull != null) ...[
+            IconButton(
+              tooltip: _isSearching ? 'Close search' : 'Search playlist',
+              icon: Icon(
+                _isSearching ? Icons.close_rounded : Icons.search_rounded,
+                color: tokens.accent,
+              ),
+              onPressed: _toggleSearch,
+            ),
             TextButton(
               onPressed: () {
                 setState(() {
@@ -480,10 +544,18 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           final visibleItems = pl.tracks.items
               .where((it) => !_pendingRemovals.contains(it.track.videoId))
               .toList();
+          final filteredItems = _searchQuery.isEmpty
+              ? visibleItems
+              : visibleItems.where((it) {
+                  final q = _searchQuery.toLowerCase();
+                  return it.track.title.toLowerCase().contains(q) ||
+                      it.track.artist.toLowerCase().contains(q);
+                }).toList();
 
           return CustomScrollView(
             controller: _scrollController,
             slivers: [
+              if (_isSearching) _buildSearchBarSliver(tokens),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -501,7 +573,12 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               if (_isEditing)
                 _buildReorderableTrackList(visibleItems, tokens)
               else
-                _buildNormalTrackList(visibleItems, tokens),
+                _buildNormalTrackList(
+                  filteredItems,
+                  visibleItems.map((e) => e.track).toList(),
+                  'playlist:${widget.playlistId}',
+                  tokens,
+                ),
               if (pl.tracks.hasMore)
                 SliverToBoxAdapter(
                   child: Padding(
@@ -698,10 +775,8 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
   }) {
     final playerState = ref.watch(playerControllerProvider);
     final isShuffle = playerState.queue.shuffle;
-    final currentVid = playerState.queue.currentTrack?.videoId;
-    final isThisPlaylistPlaying = currentVid != null &&
-        tracks.any((t) => t.videoId == currentVid) &&
-        playerState.isPlaying;
+    final isThisPlaylistPlaying =
+        playerState.queue.sourceKey == collectionKey && playerState.isPlaying;
 
     return Row(
       children: [
@@ -728,7 +803,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
             size: 24,
             color: isShuffle ? tokens.accent : tokens.textSecondary,
           ),
-          onPressed: tracks.isEmpty ? null : () => _onShufflePressed(tracks),
+          onPressed: tracks.isEmpty ? null : () => _onShufflePressed(tracks, collectionKey),
         ),
         const SizedBox(width: MelodiaTokens.spacingSm),
         Material(
@@ -736,7 +811,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
-            onTap: tracks.isEmpty ? null : () => _onPlayPausePressed(tracks),
+            onTap: tracks.isEmpty ? null : () => _onPlayPausePressed(tracks, collectionKey),
             child: SizedBox(
               width: 48,
               height: 48,
@@ -836,7 +911,11 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
 
   // Normal Track List
   Widget _buildNormalTrackList(
-      List<PlaylistTrackItem> items, MelodiaTokens tokens) {
+    List<PlaylistTrackItem> items,
+    List<Track> allTracks,
+    String sourceKey,
+    MelodiaTokens tokens,
+  ) {
     if (items.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -846,7 +925,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           ),
           child: Center(
             child: Text(
-              'No tracks in this playlist yet.',
+              _searchQuery.isNotEmpty
+                  ? 'No songs matching "$_searchQuery".'
+                  : 'No tracks in this playlist yet.',
               style: MelodiaTokens.body.copyWith(color: tokens.textSecondary),
             ),
           ),
@@ -882,10 +963,10 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               isCurrentTrack: isCurrent,
               isPlaying: isPlaying,
               onTap: () {
-                final allTracks = items.map((e) => e.track).toList();
+                final realIdx = allTracks.indexWhere((t) => t.videoId == trk.videoId);
                 ref
                     .read(playerControllerProvider.notifier)
-                    .playList(allTracks, index);
+                    .playList(allTracks, realIdx >= 0 ? realIdx : 0, sourceKey: sourceKey);
               },
               onRemoveFromPlaylist: () => _handleSwipeRemove(trk, index),
             ),
@@ -969,6 +1050,16 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           icon: Icon(Icons.arrow_back_ios_new_rounded, color: tokens.accent),
           onPressed: () => context.pop(),
         ),
+        actions: [
+          IconButton(
+            tooltip: _isSearching ? 'Close search' : 'Search playlist',
+            icon: Icon(
+              _isSearching ? Icons.close_rounded : Icons.search_rounded,
+              color: tokens.accent,
+            ),
+            onPressed: _toggleSearch,
+          ),
+        ],
       ),
       body: likedAsync.when(
         loading: () => Center(
@@ -985,6 +1076,13 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
         data: (page) {
           final items = page.items;
           final tracks = items.map((it) => it.track).toList();
+          final filteredItems = _searchQuery.isEmpty
+              ? items
+              : items.where((it) {
+                  final q = _searchQuery.toLowerCase();
+                  return it.track.title.toLowerCase().contains(q) ||
+                      it.track.artist.toLowerCase().contains(q);
+                }).toList();
           final trackCount = items.length;
 
           final playerState = ref.watch(playerControllerProvider);
@@ -994,6 +1092,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           return CustomScrollView(
             controller: _scrollController,
             slivers: [
+              if (_isSearching) _buildSearchBarSliver(tokens),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
@@ -1038,7 +1137,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               const SliverToBoxAdapter(
                 child: SizedBox(height: MelodiaTokens.spacingLg),
               ),
-              if (items.isEmpty)
+              if (filteredItems.isEmpty)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -1047,7 +1146,9 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        'No liked songs yet.',
+                        _searchQuery.isNotEmpty
+                            ? 'No songs matching "$_searchQuery".'
+                            : 'No liked songs yet.',
                         style: MelodiaTokens.body
                             .copyWith(color: tokens.textSecondary),
                       ),
@@ -1058,7 +1159,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
-                      final it = items[index];
+                      final it = filteredItems[index];
                       final trk = it.track;
                       final isCurrent = trk.videoId == currentVid;
 
@@ -1068,13 +1169,17 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                         isCurrentTrack: isCurrent,
                         isPlaying: isPlaying,
                         onTap: () {
-                          ref
-                              .read(playerControllerProvider.notifier)
-                              .playList(tracks, index);
+                          final realIdx =
+                              tracks.indexWhere((t) => t.videoId == trk.videoId);
+                          ref.read(playerControllerProvider.notifier).playList(
+                                tracks,
+                                realIdx >= 0 ? realIdx : 0,
+                                sourceKey: 'liked_songs',
+                              );
                         },
                       );
                     },
-                    childCount: items.length,
+                    childCount: filteredItems.length,
                   ),
                 ),
               if (page.hasMore)

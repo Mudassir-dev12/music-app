@@ -55,6 +55,24 @@ final moodPlaylistsProvider =
   return ref.watch(discoveryApiProvider).getMoodPlaylists(params);
 });
 
+/// Cached first cover thumbnail for a mood/genre category card on Browse.
+final categoryThumbnailProvider =
+    FutureProvider.family<String?, String>((ref, params) async {
+  if (params.isEmpty) return null;
+  ref.keepAlive();
+  try {
+    final items = await ref.watch(moodPlaylistsProvider(params).future);
+    for (final item in items) {
+      if (item.thumbnail != null && item.thumbnail!.isNotEmpty) {
+        return item.thumbnail;
+      }
+    }
+  } catch (_) {
+    // Fall back to vector badge if offline or rate-limited.
+  }
+  return null;
+});
+
 /// Album detail & track list
 final albumDetailProvider =
     FutureProvider.family<AlbumDetail, String>((ref, browseId) async {

@@ -1,19 +1,24 @@
 import 'dart:math' as math;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/discovery_providers.dart';
 import '../../theme/tokens.dart';
 
 /// Spotify/Apple-style mood/genre category card with vibrant background,
-/// top-left title, and a tilted bottom-right vector artwork badge.
-class BrowseCategoryCard extends StatelessWidget {
+/// top-left title, and a tilted bottom-right artwork thumbnail (with vector fallback).
+class BrowseCategoryCard extends ConsumerWidget {
   const BrowseCategoryCard({
     super.key,
     required this.title,
+    required this.params,
     required this.onTap,
   });
 
   final String title;
+  final String params;
   final VoidCallback onTap;
 
   Color _cardColor(String name) {
@@ -123,7 +128,7 @@ class BrowseCategoryCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
     final onPrimary = Theme.of(context).colorScheme.onPrimary;
     final bgColor = _cardColor(title);
@@ -134,6 +139,26 @@ class BrowseCategoryCard extends StatelessWidget {
     final badgeDark = HSVColor.fromColor(bgColor)
         .withValue(0.28)
         .toColor();
+    final thumbUrl = params.isNotEmpty
+        ? ref.watch(categoryThumbnailProvider(params)).valueOrNull
+        : null;
+
+    final fallbackBadge = Stack(
+      alignment: Alignment.center,
+      children: [
+        CustomPaint(
+          size: const Size(62, 62),
+          painter: _VinylVectorPainter(
+            ringColor: onPrimary.withValues(alpha: 0.22),
+          ),
+        ),
+        Icon(
+          _categoryIcon(title),
+          size: 28,
+          color: onPrimary,
+        ),
+      ],
+    );
 
     return Semantics(
       button: true,
@@ -180,21 +205,18 @@ class BrowseCategoryCard extends StatelessWidget {
                           width: 1,
                         ),
                       ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          CustomPaint(
-                            size: const Size(62, 62),
-                            painter: _VinylVectorPainter(
-                              ringColor: onPrimary.withValues(alpha: 0.22),
-                            ),
-                          ),
-                          Icon(
-                            _categoryIcon(title),
-                            size: 28,
-                            color: onPrimary,
-                          ),
-                        ],
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(MelodiaTokens.radiusArtworkSm + 2),
+                        child: thumbUrl != null && thumbUrl.isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl: thumbUrl,
+                                fit: BoxFit.cover,
+                                memCacheWidth: 128,
+                                memCacheHeight: 128,
+                                placeholder: (_, __) => fallbackBadge,
+                                errorWidget: (_, __, ___) => fallbackBadge,
+                              )
+                            : fallbackBadge,
                       ),
                     ),
                   ),

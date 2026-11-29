@@ -196,7 +196,7 @@ class PlayerController extends Notifier<PlayerStateData> {
     }
   }
 
-  Future<void> playList(List<Track> tracks, int startIndex) async {
+  Future<void> playList(List<Track> tracks, int startIndex, {String? sourceKey}) async {
     final isOffline = !ref.read(connectivityProvider).isOnline || ref.read(isOfflineModeProvider);
     List<Track> effectiveTracks = tracks;
     int effectiveIndex = startIndex;
@@ -214,13 +214,22 @@ class PlayerController extends Notifier<PlayerStateData> {
       effectiveIndex = foundIdx != -1 ? foundIdx : 0;
     }
 
-    final newQueue = q.playList(state.queue, effectiveTracks, effectiveIndex);
+    final newQueue = q.playList(
+      state.queue,
+      effectiveTracks,
+      effectiveIndex,
+      sourceKey: sourceKey,
+    );
     state = state.copyWith(queue: newQueue);
     await _loadAndPlayCurrent();
   }
 
-  Future<void> playQueue(List<Track> tracks, {int initialIndex = 0}) async {
-    await playList(tracks, initialIndex);
+  Future<void> playQueue(
+    List<Track> tracks, {
+    int initialIndex = 0,
+    String? sourceKey,
+  }) async {
+    await playList(tracks, initialIndex, sourceKey: sourceKey);
   }
 
   Future<void> playTrack(Track track) async {

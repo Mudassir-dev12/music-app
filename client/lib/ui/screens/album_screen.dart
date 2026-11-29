@@ -38,7 +38,11 @@ class AlbumScreen extends ConsumerWidget {
 
   void _playAll(WidgetRef ref, List<Track> tracks, {bool shuffle = false}) {
     if (tracks.isEmpty) return;
-    ref.read(playerControllerProvider.notifier).playQueue(tracks, initialIndex: 0);
+    ref.read(playerControllerProvider.notifier).playQueue(
+          tracks,
+          initialIndex: 0,
+          sourceKey: 'album:$albumId',
+        );
     if (shuffle) {
       ref.read(playerControllerProvider.notifier).toggleShuffle();
     }
@@ -150,9 +154,8 @@ class AlbumScreen extends ConsumerWidget {
                             child: Builder(
                               builder: (context) {
                                 final playerState = ref.watch(playerControllerProvider);
-                                final currentVid = playerState.queue.currentTrack?.videoId;
-                                final isAlbumActive = currentVid != null &&
-                                    album.tracks.any((t) => t.videoId == currentVid);
+                                final isAlbumActive =
+                                    playerState.queue.sourceKey == 'album:$albumId';
                                 final isAlbumPlaying = isAlbumActive && playerState.isPlaying;
                                 return FilledButton.icon(
                                   style: FilledButton.styleFrom(
@@ -234,6 +237,7 @@ class AlbumScreen extends ConsumerWidget {
                         ref.read(playerControllerProvider.notifier).playQueue(
                               album.tracks,
                               initialIndex: index,
+                              sourceKey: 'album:$albumId',
                             );
                       },
                       child: Padding(

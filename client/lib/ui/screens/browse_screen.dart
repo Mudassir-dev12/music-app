@@ -155,6 +155,7 @@ class BrowseScreen extends ConsumerWidget {
                       final cat = section.categories[catIndex];
                       return BrowseCategoryCard(
                         title: cat.title,
+                        params: cat.params,
                         onTap: () {
                           final encodedParams = Uri.encodeComponent(cat.params);
                           final encodedTitle = Uri.encodeComponent(cat.title);
