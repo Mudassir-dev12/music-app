@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:collection';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/discovery_api.dart';
@@ -55,20 +58,48 @@ final moodPlaylistsProvider =
   return ref.watch(discoveryApiProvider).getMoodPlaylists(params);
 });
 
+final _thumbQueue = _ConcurrencyGate(maxConcurrent: 3);
+
+class _ConcurrencyGate {
+  _ConcurrencyGate({required this.maxConcurrent});
+  final int maxConcurrent;
+  int _active = 0;
+  final Queue<Completer<void>> _waiters = Queue<Completer<void>>();
+
+  Future<T> run<T>(Future<T> Function() fn) async {
+    if (_active >= maxConcurrent) {
+      final c = Completer<void>();
+      _waiters.add(c);
+      await c.future;
+    }
+    _active++;
+    try {
+      return await fn();
+    } finally {
+      _active--;
+      if (_waiters.isNotEmpty) {
+        _waiters.removeFirst().complete();
+      }
+    }
+  }
+}
+
 /// Cached first cover thumbnail for a mood/genre category card on Browse.
 final categoryThumbnailProvider =
     FutureProvider.family<String?, String>((ref, params) async {
   if (params.isEmpty) return null;
-  ref.keepAlive();
   try {
-    final items = await ref.watch(moodPlaylistsProvider(params).future);
+    final items = await _thumbQueue.run(
+      () => ref.watch(moodPlaylistsProvider(params).future),
+    );
     for (final item in items) {
       if (item.thumbnail != null && item.thumbnail!.isNotEmpty) {
+        ref.keepAlive();
         return item.thumbnail;
       }
     }
   } catch (_) {
-    // Fall back to vector badge if offline or rate-limited.
+    // Do not keepAlive on error so subsequent visits can retry.
   }
   return null;
 });
