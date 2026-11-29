@@ -4,16 +4,13 @@ import 'package:melodia/api/auth_api.dart';
 import 'package:melodia/api/errors.dart';
 import 'package:melodia/api/models.dart';
 import 'package:melodia/session/auth_strategy.dart';
-import 'package:melodia/session/oauth_broker.dart';
 import 'package:melodia/session/session_controller.dart';
 import 'package:melodia/session/token_store.dart';
 
 class FakeAuthApi implements AuthApi {
   bool refreshCalled = false;
   bool throw401OnRefresh = false;
-  bool oauthExchangeCalled = false;
   bool logoutAllCalled = false;
-  String? lastOAuthToken;
 
   final testUser = UserOut(
     id: 'user-123',
@@ -71,44 +68,13 @@ class FakeAuthApi implements AuthApi {
   Future<AuthConfigOut> getAuthConfig() async => const AuthConfigOut(
         registrationEnabled: true,
         inviteRequired: false,
-        oauthProviders: ['google', 'spotify'],
         passwordMinLength: 10,
       );
-
-  @override
-  Future<TokenPair> oauthExchange(
-    String accessToken, {
-    String? inviteCode,
-  }) async {
-    oauthExchangeCalled = true;
-    lastOAuthToken = accessToken;
-    return TokenPair(
-      accessToken: 'our-access',
-      refreshToken: 'our-refresh',
-      tokenType: 'bearer',
-      expiresIn: 3600,
-      user: testUser,
-    );
-  }
 
   @override
   Future<void> logoutAll() async {
     logoutAllCalled = true;
   }
-
-  @override
-  Future<IdentitiesResponse> getIdentities() async => const IdentitiesResponse(
-        hasPassword: true,
-        identities: [],
-      );
-
-  @override
-  Future<IdentitiesResponse> linkIdentity(String accessToken) async =>
-      const IdentitiesResponse(hasPassword: true, identities: []);
-
-  @override
-  Future<IdentitiesResponse> unlinkIdentity(String provider) async =>
-      const IdentitiesResponse(hasPassword: true, identities: []);
 
   @override
   Future<UserOut> updateProfile({String? displayName}) async => UserOut(
@@ -202,33 +168,6 @@ void main() {
       final session = container.read(sessionProvider);
       expect(session.isSignedIn, isFalse);
       expect(session.authNotice, 'Please sign in again.');
-    });
-
-    test('signInWithOAuth exchanges token and always discards Supabase session', () async {
-      final api = FakeAuthApi();
-      final store = FakeTokenStore();
-      final broker = FakeOAuthBroker(
-        nextResult: const OAuthBrokerSuccess('supa-short-lived-jwt'),
-      );
-      final container = ProviderContainer(
-        overrides: [
-          authApiProvider.overrideWithValue(api),
-          tokenStoreProvider.overrideWithValue(store),
-          oauthBrokerProvider.overrideWithValue(broker),
-        ],
-      );
-      addTearDown(container.dispose);
-
-      final ok = await container
-          .read(sessionProvider.notifier)
-          .signInWithOAuth(OAuthProviderKind.google);
-
-      expect(ok, isTrue);
-      expect(api.oauthExchangeCalled, isTrue);
-      expect(api.lastOAuthToken, 'supa-short-lived-jwt');
-      expect(broker.discardCount, 1);
-      expect(store.token, 'our-refresh');
-      expect(container.read(sessionProvider).isSignedIn, isTrue);
     });
 
     test('signOutAll revokes all sessions and clears local store', () async {

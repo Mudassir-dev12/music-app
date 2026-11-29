@@ -7,234 +7,23 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import AsyncClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, inspect, text
 from app.config import settings
-from app.main import app
-from app.oauth import OAuthVerificationError, OAuthVerifier, VerifiedOAuthIdentity, get_oauth_verifier
-
-
-class _FakeVerifier(OAuthVerifier):
-    def __init__(self, result: VerifiedOAuthIdentity | Exception):
-        self._result = result
-
-    async def verify_and_consume(self, token: str) -> VerifiedOAuthIdentity:
-        if isinstance(self._result, Exception):
-            raise self._result
-        return self._result
-
-
-def _set_fake_verifier(result: VerifiedOAuthIdentity | Exception) -> None:
-    app.dependency_overrides[get_oauth_verifier] = lambda: _FakeVerifier(result)
-
-
-@pytest.fixture(autouse=True)
-def _cleanup_overrides():
-    yield
-    app.dependency_overrides.pop(get_oauth_verifier, None)
 
 
 @pytest.mark.asyncio
 async def test_auth_config_endpoint(client: AsyncClient, monkeypatch):
     monkeypatch.setattr(settings, "ALLOW_REGISTRATION", True)
     monkeypatch.setattr(settings, "REGISTRATION_INVITE_CODE", "INVITE-42")
-    monkeypatch.setattr(settings, "OAUTH_PROVIDERS", "google,spotify")
 
     resp = await client.get("/auth/config")
     assert resp.status_code == 200
     body = resp.json()
     assert body["registration_enabled"] is True
     assert body["invite_required"] is True
-    assert body["oauth_providers"] == ["google", "spotify"]
     assert body["password_min_length"] == 10
-
-
-@pytest.mark.asyncio
-async def test_oauth_exchange_creates_and_reuses_user_and_blocks_password_login(
-    client: AsyncClient, monkeypatch
-):
-    email = f"oauth_{uuid.uuid4().hex[:8]}@example.com"
-    sub = f"supa-{uuid.uuid4().hex[:8]}"
-    _set_fake_verifier(
-        VerifiedOAuthIdentity(
-            provider="google",
-            subject=sub,
-            email=email,
-            email_verified=True,
-            display_name="Google Listener",
-            token_sha256="hash1",
-            expires_at=9_999_999_999,
-        )
-    )
-
-    resp = await client.post("/auth/oauth/exchange", json={"access_token": "tok-1"})
-    assert resp.status_code == 200
-    data = resp.json()
-    assert data["user"]["email"] == email
-    assert data["user"]["display_name"] == "Google Listener"
-    assert "access_token" in data and "refresh_token" in data
-
-    # Password login against provider-only user must fail with generic 401
-    pwd_login = await client.post(
-        "/auth/login", json={"email": email, "password": "SomePassword123!"}
-    )
-    assert pwd_login.status_code == 401
-    assert pwd_login.json()["detail"] == "Invalid email or password."
-
-    # Subsequent OAuth login succeeds even when registration is closed
-    monkeypatch.setattr(settings, "ALLOW_REGISTRATION", False)
-    _set_fake_verifier(
-        VerifiedOAuthIdentity(
-            provider="google",
-            subject=sub,
-            email=email,
-            email_verified=True,
-            display_name="Google Listener",
-            token_sha256="hash2",
-            expires_at=9_999_999_999,
-        )
-    )
-    resp2 = await client.post("/auth/oauth/exchange", json={"access_token": "tok-2"})
-    assert resp2.status_code == 200
-    assert resp2.json()["user"]["id"] == data["user"]["id"]
-
-
-@pytest.mark.asyncio
-async def test_oauth_exchange_gates_and_email_collision(client: AsyncClient, monkeypatch):
-    # 1. Closed registration for new user
-    monkeypatch.setattr(settings, "ALLOW_REGISTRATION", False)
-    _set_fake_verifier(
-        VerifiedOAuthIdentity(
-            provider="spotify",
-            subject=f"sp-{uuid.uuid4().hex[:8]}",
-            email=f"closed_{uuid.uuid4().hex[:8]}@example.com",
-            email_verified=True,
-            display_name=None,
-            token_sha256="h",
-            expires_at=9_999_999_999,
-        )
-    )
-    r_closed = await client.post("/auth/oauth/exchange", json={"access_token": "t"})
-    assert r_closed.status_code == 403
-
-    # 2. Invite code enforcement
-    monkeypatch.setattr(settings, "ALLOW_REGISTRATION", True)
-    monkeypatch.setattr(settings, "REGISTRATION_INVITE_CODE", "SECRET-INV")
-    r_no_inv = await client.post("/auth/oauth/exchange", json={"access_token": "t"})
-    assert r_no_inv.status_code == 403
-
-    r_ok_inv = await client.post(
-        "/auth/oauth/exchange", json={"access_token": "t", "invite_code": "SECRET-INV"}
-    )
-    assert r_ok_inv.status_code == 200
-
-    # 3. Email collision (local user exists -> 409 email_in_use, no auto-merge)
-    monkeypatch.setattr(settings, "REGISTRATION_INVITE_CODE", "")
-    local_email = f"local_{uuid.uuid4().hex[:8]}@example.com"
-    reg = await client.post(
-        "/auth/register",
-        json={"email": local_email, "password": "ValidPassword123!"},
-    )
-    assert reg.status_code == 201
-
-    _set_fake_verifier(
-        VerifiedOAuthIdentity(
-            provider="google",
-            subject=f"g-{uuid.uuid4().hex[:8]}",
-            email=local_email,
-            email_verified=True,
-            display_name="Collision",
-            token_sha256="h2",
-            expires_at=9_999_999_999,
-        )
-    )
-    r_col = await client.post("/auth/oauth/exchange", json={"access_token": "t2"})
-    assert r_col.status_code == 409
-    assert r_col.headers.get("X-Error-Code") == "email_in_use"
-
-    # 4. Missing email -> 422
-    _set_fake_verifier(
-        OAuthVerificationError(
-            "Email address is missing from provider token.",
-            code="email_missing",
-            status_code=422,
-        )
-    )
-    r_miss = await client.post("/auth/oauth/exchange", json={"access_token": "t3"})
-    assert r_miss.status_code == 422
-
-
-@pytest.mark.asyncio
-async def test_identities_link_unlink_and_last_method_guard(client: AsyncClient):
-    # Create provider-only user
-    email = f"prov_{uuid.uuid4().hex[:8]}@example.com"
-    sub_g = f"g-{uuid.uuid4().hex[:8]}"
-    _set_fake_verifier(
-        VerifiedOAuthIdentity(
-            provider="google",
-            subject=sub_g,
-            email=email,
-            email_verified=True,
-            display_name="Prov User",
-            token_sha256="h1",
-            expires_at=9_999_999_999,
-        )
-    )
-    ex = await client.post("/auth/oauth/exchange", json={"access_token": "t1"})
-    assert ex.status_code == 200
-    headers = {"Authorization": f"Bearer {ex.json()['access_token']}"}
-
-    # GET /me/identities
-    id_resp = await client.get("/me/identities", headers=headers)
-    assert id_resp.status_code == 200
-    assert id_resp.json()["has_password"] is False
-    assert [i["provider"] for i in id_resp.json()["identities"]] == ["google"]
-
-    # Cannot unlink only sign-in method
-    unlink_last = await client.delete("/me/identities/google", headers=headers)
-    assert unlink_last.status_code == 409
-    assert unlink_last.headers.get("X-Error-Code") == "last_sign_in_method"
-
-    # Link Spotify
-    sub_s = f"s-{uuid.uuid4().hex[:8]}"
-    _set_fake_verifier(
-        VerifiedOAuthIdentity(
-            provider="spotify",
-            subject=sub_s,
-            email=email,
-            email_verified=True,
-            display_name="Prov User",
-            token_sha256="h2",
-            expires_at=9_999_999_999,
-        )
-    )
-    link_resp = await client.post(
-        "/me/identities/link", json={"access_token": "t2"}, headers=headers
-    )
-    assert link_resp.status_code == 200
-    assert sorted(i["provider"] for i in link_resp.json()["identities"]) == [
-        "google",
-        "spotify",
-    ]
-
-    # Another user trying to link the same Spotify identity gets 409 identity_in_use
-    other_reg = await client.post(
-        "/auth/register",
-        json={
-            "email": f"other_{uuid.uuid4().hex[:8]}@example.com",
-            "password": "ValidPassword123!",
-        },
-    )
-    other_headers = {"Authorization": f"Bearer {other_reg.json()['access_token']}"}
-    link_conflict = await client.post(
-        "/me/identities/link", json={"access_token": "t2"}, headers=other_headers
-    )
-    assert link_conflict.status_code == 409
-    assert link_conflict.headers.get("X-Error-Code") == "identity_in_use"
-
-    # Now original user can unlink google, leaving spotify
-    unlink_g = await client.delete("/me/identities/google", headers=headers)
-    assert unlink_g.status_code == 200
-    assert [i["provider"] for i in unlink_g.json()["identities"]] == ["spotify"]
+    assert "oauth_providers" not in body
+    assert "providers" not in body
 
 
 @pytest.mark.asyncio
@@ -312,7 +101,7 @@ async def test_profile_update_password_change_and_logout_all(
         assert secret not in log_text
 
 
-def test_migration_0004_on_populated_database(monkeypatch):
+def test_migration_0005_remove_identities_on_populated_database(monkeypatch):
     temp_dir = tempfile.mkdtemp()
     try:
         db_file = os.path.join(temp_dir, "mig.db")
@@ -325,34 +114,16 @@ def test_migration_0004_on_populated_database(monkeypatch):
         )
         alembic_cfg.set_main_option("sqlalchemy.url", async_url)
 
-        # Upgrade to 0003_download_usage first
-        command.upgrade(alembic_cfg, "0003_download_usage")
-
+        # Populate DB at 0004_identities
+        command.upgrade(alembic_cfg, "0004_identities")
         engine = create_engine(sync_url)
         with engine.begin() as conn:
             conn.execute(
                 text(
-                    "INSERT INTO users (id, email, password_hash, display_name, is_active, created_at) "
-                    "VALUES ('u1', 'legacy@example.com', 'argon2hash', 'Legacy User', 1, '2026-01-01 00:00:00')"
+                    "INSERT INTO users (id, email, password_hash, display_name, email_verified, is_active, created_at) "
+                    "VALUES ('u1', 'owner@example.com', 'argon2hash', 'Owner', 0, 1, '2026-01-01 00:00:00')"
                 )
             )
-        engine.dispose()
-
-        # Upgrade to 0004_identities
-        command.upgrade(alembic_cfg, "head")
-
-        engine = create_engine(sync_url)
-        with engine.begin() as conn:
-            row = conn.execute(
-                text("SELECT id, email, password_hash, display_name, email_verified FROM users WHERE id='u1'")
-            ).fetchone()
-            assert row is not None
-            assert row[1] == "legacy@example.com"
-            assert row[2] == "argon2hash"
-            assert row[3] == "Legacy User"
-            assert row[4] in (0, False)
-
-            # Verify auth_identities table exists and accepts rows
             conn.execute(
                 text(
                     "INSERT INTO auth_identities (id, user_id, provider, provider_subject, created_at) "
@@ -361,7 +132,24 @@ def test_migration_0004_on_populated_database(monkeypatch):
             )
         engine.dispose()
 
-        # Downgrade back to 0003_download_usage
-        command.downgrade(alembic_cfg, "0003_download_usage")
+        # Upgrade to 0005_remove_identities (head)
+        command.upgrade(alembic_cfg, "head")
+        engine = create_engine(sync_url)
+        with engine.begin() as conn:
+            assert "auth_identities" not in inspect(conn).get_table_names()
+            row = conn.execute(
+                text("SELECT id, email, display_name, email_verified FROM users WHERE id='u1'")
+            ).fetchone()
+            assert row is not None
+            assert row[1] == "owner@example.com"
+            assert row[2] == "Owner"
+        engine.dispose()
+
+        # Downgrade back to 0004_identities
+        command.downgrade(alembic_cfg, "0004_identities")
+        engine = create_engine(sync_url)
+        with engine.begin() as conn:
+            assert "auth_identities" in inspect(conn).get_table_names()
+        engine.dispose()
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)

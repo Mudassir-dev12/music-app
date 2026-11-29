@@ -95,19 +95,6 @@ class Settings(BaseSettings):
     PREFETCH_MAX_PER_MIN: int = 30
     PREFETCH_GLOBAL_MB_PER_DAY: int = 300
 
-    # Phase 8: OAuth via Supabase Auth broker (disabled unless configured)
-    SUPABASE_URL: str = ""
-    SUPABASE_JWT_SECRET: str = ""
-    OAUTH_PROVIDERS: str = ""
-    OAUTH_MAX_TOKEN_AGE_SECONDS: int = 600
-    OAUTH_JWKS_CACHE_SECONDS: int = 3600
-
-    @property
-    def oauth_providers_list(self) -> List[str]:
-        if not self.OAUTH_PROVIDERS:
-            return []
-        return [p.strip().lower() for p in self.OAUTH_PROVIDERS.split(",") if p.strip()]
-
     @property
     def cors_origins_list(self) -> List[str]:
         if not self.CORS_ORIGINS:
@@ -158,27 +145,6 @@ class Settings(BaseSettings):
         if errors:
             raise ValueError("\n".join(errors))
 
-    def validate_oauth_config(self) -> None:
-        errors = []
-        allowed = {"google", "spotify"}
-        providers = self.oauth_providers_list
-        for p in providers:
-            if p not in allowed:
-                errors.append(
-                    f"Unknown OAuth provider '{p}' in OAUTH_PROVIDERS (allowed: google, spotify)."
-                )
-        supa_url = self.SUPABASE_URL.strip()
-        if supa_url and not supa_url.startswith("https://"):
-            errors.append(f"SUPABASE_URL must start with https:// (found: {supa_url}).")
-        if providers and not supa_url:
-            errors.append("OAUTH_PROVIDERS is configured, but SUPABASE_URL is missing.")
-        for name in ["OAUTH_MAX_TOKEN_AGE_SECONDS", "OAUTH_JWKS_CACHE_SECONDS"]:
-            val = getattr(self, name, None)
-            if not isinstance(val, int) or isinstance(val, bool) or val <= 0:
-                errors.append(f"{name} must be a positive integer (found: {val}).")
-        if errors:
-            raise ValueError("\n".join(errors))
-
     def validate_production_config(self) -> None:
         errors = []
         if not self.APP_JWT_SECRET or len(self.APP_JWT_SECRET) < 32:
@@ -196,10 +162,6 @@ class Settings(BaseSettings):
             errors.append(str(e))
         try:
             self.validate_perf_config()
-        except ValueError as e:
-            errors.append(str(e))
-        try:
-            self.validate_oauth_config()
         except ValueError as e:
             errors.append(str(e))
         if errors:

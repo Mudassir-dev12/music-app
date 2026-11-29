@@ -69,43 +69,6 @@ class User(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
-    auth_identities = relationship(
-        "AuthIdentity",
-        back_populates="user",
-        cascade="all, delete-orphan",
-        passive_deletes=True,
-    )
-
-
-class AuthIdentity(Base):
-    __tablename__ = "auth_identities"
-
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
-    user_id = Column(
-        String(36),
-        ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
-    provider = Column(String(32), nullable=False)
-    provider_subject = Column(String(255), nullable=False)
-    provider_email = Column(String(255), nullable=True)
-    created_at = Column(
-        DateTime(timezone=True),
-        default=lambda: datetime.datetime.now(datetime.timezone.utc),
-        nullable=False,
-    )
-    last_login_at = Column(DateTime(timezone=True), nullable=True)
-
-    user = relationship("User", back_populates="auth_identities")
-
-    __table_args__ = (
-        UniqueConstraint(
-            "provider",
-            "provider_subject",
-            name="uq_auth_identity_provider_subject",
-        ),
-    )
 
 
 class RefreshToken(Base):

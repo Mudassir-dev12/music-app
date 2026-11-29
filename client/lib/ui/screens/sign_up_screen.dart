@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../api/errors.dart';
 import '../../api/models.dart';
-import '../../session/oauth_broker.dart';
 import '../../session/session_controller.dart';
 import '../../theme/tokens.dart';
 import '../widgets/auth_widgets.dart';
@@ -28,7 +27,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   bool _obscurePassword = true;
   bool _submitting = false;
-  OAuthProviderKind? _busyOAuth;
   String? _errorMessage;
 
   @override
@@ -69,30 +67,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     }
   }
 
-  Future<void> _submitOAuth(OAuthProviderKind provider) async {
-    setState(() {
-      _busyOAuth = provider;
-      _errorMessage = null;
-    });
-    try {
-      final invite = _inviteCtrl.text.trim();
-      await ref.read(sessionProvider.notifier).signInWithOAuth(
-            provider,
-            inviteCode: invite.isEmpty ? null : invite,
-          );
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _errorMessage = e.message);
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _errorMessage = 'Could not sign up with ${provider.label}. Please try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busyOAuth = null);
-    }
-  }
-
   void _goToSignIn() {
     final next = widget.nextLocation;
     if (next != null) {
@@ -105,13 +79,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   @override
   Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
-    final broker = ref.watch(oauthBrokerProvider);
     final authConfigAsync = ref.watch(authConfigProvider);
     final authConfig = authConfigAsync.valueOrNull ??
         const AuthConfigOut(
           registrationEnabled: true,
           inviteRequired: false,
-          oauthProviders: [],
           passwordMinLength: 10,
         );
 
@@ -119,8 +91,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       return AuthScaffold(
         title: 'Sign-ups are closed',
         subtitle: 'This server is not accepting new accounts right now.',
-        child: SizedBox(
-          height: 48,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
           child: FilledButton(
             onPressed: _goToSignIn,
             child: const Text('Back to Sign In'),
@@ -129,14 +101,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       );
     }
 
-    final enabledProviders = broker.isConfigured
-        ? authConfig.oauthProviders
-            .map(OAuthProviderKind.tryParse)
-            .whereType<OAuthProviderKind>()
-            .toList()
-        : const <OAuthProviderKind>[];
-
-    final busy = _submitting || _busyOAuth != null;
     final minLen = authConfig.passwordMinLength;
 
     return AuthScaffold(
@@ -154,7 +118,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               ],
               TextFormField(
                 controller: _nameCtrl,
-                enabled: !busy,
+                enabled: !_submitting,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.name],
                 maxLength: 60,
@@ -166,7 +130,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               const SizedBox(height: MelodiaTokens.spacingMd),
               TextFormField(
                 controller: _emailCtrl,
-                enabled: !busy,
+                enabled: !_submitting,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.email],
@@ -185,7 +149,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               const SizedBox(height: MelodiaTokens.spacingMd),
               TextFormField(
                 controller: _passwordCtrl,
-                enabled: !busy,
+                enabled: !_submitting,
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.newPassword],
@@ -214,7 +178,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
               const SizedBox(height: MelodiaTokens.spacingMd),
               TextFormField(
                 controller: _confirmCtrl,
-                enabled: !busy,
+                enabled: !_submitting,
                 obscureText: _obscurePassword,
                 textInputAction: authConfig.inviteRequired
                     ? TextInputAction.next
@@ -233,7 +197,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 const SizedBox(height: MelodiaTokens.spacingMd),
                 TextFormField(
                   controller: _inviteCtrl,
-                  enabled: !busy,
+                  enabled: !_submitting,
                   textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
                     labelText: 'Invite code',
@@ -246,11 +210,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   },
                 ),
               ],
+              const SizedBox(height: MelodiaTokens.spacingMd),
+              Text(
+                "We don't send emails yet, so keep your password safe.",
+                style: MelodiaTokens.footnote.copyWith(
+                  color: tokens.textSecondary,
+                ),
+              ),
               const SizedBox(height: MelodiaTokens.spacingLg),
-              SizedBox(
-                height: 48,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
                 child: FilledButton(
-                  onPressed: busy ? null : _submitEmail,
+                  onPressed: _submitting ? null : _submitEmail,
                   style: FilledButton.styleFrom(
                     backgroundColor: tokens.accent,
                     shape: RoundedRectangleBorder(
@@ -269,15 +240,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                       : const Text('Create Account'),
                 ),
               ),
-              if (enabledProviders.isNotEmpty) ...[
-                const SizedBox(height: MelodiaTokens.spacingLg),
-                OAuthButtonsSection(
-                  providers: enabledProviders,
-                  busyProvider: _busyOAuth,
-                  disabled: busy,
-                  onPressed: _submitOAuth,
-                ),
-              ],
               const SizedBox(height: MelodiaTokens.spacingLg),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -290,7 +252,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: busy ? null : _goToSignIn,
+                    onPressed: _submitting ? null : _goToSignIn,
                     child: const Text('Sign In'),
                   ),
                 ],

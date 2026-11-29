@@ -16,7 +16,6 @@ import 'theme/theme_controller.dart';
 import 'theme/tokens.dart';
 import 'ui/screens/album_screen.dart';
 import 'ui/screens/artist_screen.dart';
-import 'ui/screens/auth_callback_screen.dart';
 import 'ui/screens/browse_screen.dart';
 import 'ui/screens/download_queue_screen.dart';
 import 'ui/screens/downloaded_screen.dart';
@@ -40,9 +39,7 @@ final _rootNavigatorKey = GlobalKey<NavigatorState>();
 String? _safeNextRoute(String? rawNext) {
   if (rawNext == null || rawNext.isEmpty) return null;
   if (!rawNext.startsWith('/') || rawNext.startsWith('//')) return null;
-  if (rawNext == '/sign-in' ||
-      rawNext == '/sign-up' ||
-      rawNext == '/auth/callback') {
+  if (rawNext == '/sign-in' || rawNext == '/sign-up') {
     return null;
   }
   return rawNext;
@@ -78,9 +75,7 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       final isSignedIn = session.isSignedIn;
       final path = state.uri.path;
-      final isAuthRoute = path == '/sign-in' ||
-          path == '/sign-up' ||
-          path == '/auth/callback';
+      final isAuthRoute = path == '/sign-in' || path == '/sign-up';
 
       if (!isSignedIn && !isAuthRoute) {
         final full = state.uri.toString();
@@ -109,10 +104,6 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => SignUpScreen(
           nextLocation: _safeNextRoute(state.uri.queryParameters['next']),
         ),
-      ),
-      GoRoute(
-        path: '/auth/callback',
-        builder: (context, state) => const AuthCallbackScreen(),
       ),
       ShellRoute(
         builder: (context, state, child) {

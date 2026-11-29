@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../api/errors.dart';
 import '../../api/models.dart';
-import '../../session/oauth_broker.dart';
 import '../../session/session_controller.dart';
 import '../../theme/tokens.dart';
 import '../widgets/auth_widgets.dart';
@@ -25,7 +24,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
 
   bool _obscurePassword = true;
   bool _submitting = false;
-  OAuthProviderKind? _busyOAuth;
   String? _errorMessage;
 
   @override
@@ -51,7 +49,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => _errorMessage = 'Could not sign in. Please check your connection and try again.',
+          () => _errorMessage =
+              'Could not sign in. Please check your connection and try again.',
         );
       }
     } finally {
@@ -59,48 +58,17 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     }
   }
 
-  Future<void> _submitOAuth(OAuthProviderKind provider) async {
-    setState(() {
-      _busyOAuth = provider;
-      _errorMessage = null;
-    });
-    try {
-      await ref.read(sessionProvider.notifier).signInWithOAuth(provider);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _errorMessage = e.message);
-    } catch (_) {
-      if (mounted) {
-        setState(
-          () => _errorMessage = 'Could not sign in with ${provider.label}. Please try again.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busyOAuth = null);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
     final session = ref.watch(sessionProvider);
-    final broker = ref.watch(oauthBrokerProvider);
     final authConfigAsync = ref.watch(authConfigProvider);
     final authConfig = authConfigAsync.valueOrNull ??
         const AuthConfigOut(
           registrationEnabled: true,
           inviteRequired: false,
-          oauthProviders: [],
           passwordMinLength: 10,
         );
-
-    final enabledProviders = broker.isConfigured
-        ? authConfig.oauthProviders
-            .map(OAuthProviderKind.tryParse)
-            .whereType<OAuthProviderKind>()
-            .toList()
-        : const <OAuthProviderKind>[];
-
-    final busy = _submitting || _busyOAuth != null;
 
     return AuthScaffold(
       title: 'Welcome back',
@@ -124,7 +92,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               ],
               TextFormField(
                 controller: _emailCtrl,
-                enabled: !busy,
+                enabled: !_submitting,
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 autofillHints: const [AutofillHints.email],
@@ -143,7 +111,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
               const SizedBox(height: MelodiaTokens.spacingMd),
               TextFormField(
                 controller: _passwordCtrl,
-                enabled: !busy,
+                enabled: !_submitting,
                 obscureText: _obscurePassword,
                 textInputAction: TextInputAction.done,
                 autofillHints: const [AutofillHints.password],
@@ -170,10 +138,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                 },
               ),
               const SizedBox(height: MelodiaTokens.spacingLg),
-              SizedBox(
-                height: 48,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
                 child: FilledButton(
-                  onPressed: busy ? null : _submitEmail,
+                  onPressed: _submitting ? null : _submitEmail,
                   style: FilledButton.styleFrom(
                     backgroundColor: tokens.accent,
                     shape: RoundedRectangleBorder(
@@ -192,15 +160,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       : const Text('Sign In'),
                 ),
               ),
-              if (enabledProviders.isNotEmpty) ...[
-                const SizedBox(height: MelodiaTokens.spacingLg),
-                OAuthButtonsSection(
-                  providers: enabledProviders,
-                  busyProvider: _busyOAuth,
-                  disabled: busy,
-                  onPressed: _submitOAuth,
-                ),
-              ],
               const SizedBox(height: MelodiaTokens.spacingLg),
               if (authConfig.registrationEnabled)
                 Wrap(
@@ -214,7 +173,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       ),
                     ),
                     TextButton(
-                      onPressed: busy
+                      onPressed: _submitting
                           ? null
                           : () {
                               final next = widget.nextLocation;
