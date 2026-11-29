@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:melodia/api/auth_api.dart';
 import 'package:melodia/api/errors.dart';
 import 'package:melodia/api/models.dart';
-import 'package:melodia/session/session_controller.dart';
 import 'package:melodia/session/token_store.dart';
 import 'package:melodia/theme/app_theme.dart';
 import 'package:melodia/ui/screens/sign_in_screen.dart';
