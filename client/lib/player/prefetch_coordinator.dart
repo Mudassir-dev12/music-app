@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/models.dart';
 import '../api/music_api.dart';
 import '../core/connectivity/connectivity_controller.dart';
+import '../downloads/download_repository.dart';
 import '../downloads/offline_mode.dart';
 import 'ticket_cache.dart';
 
@@ -191,8 +192,14 @@ class PrefetchCoordinator {
     if (videoIds.isEmpty) return;
     if (!priority && !_canPrefetch) return;
 
-    // Filter out already warm or valid cached tickets
+    // Filter out already downloaded tracks, or tracks with valid cached tickets
+    final downloadManager = _ref.exists(downloadManagerProvider)
+        ? _ref.read(downloadManagerProvider)
+        : null;
     final needed = videoIds.where((id) {
+      if (downloadManager != null && downloadManager.isDownloaded(id)) {
+        return false;
+      }
       return _ticketCache.getCachedUrl(id) == null;
     }).toList();
 

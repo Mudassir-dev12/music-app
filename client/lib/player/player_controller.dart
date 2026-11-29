@@ -323,17 +323,20 @@ class PlayerController extends Notifier<PlayerStateData> {
       PlaybackPath pathTaken = PlaybackPath.cold;
       String? localFilePath;
 
-      // 1. Downloaded file (Phase 5)
+      // 1. Downloaded file (Phase 5) — play directly with zero network/streaming calls
       if (_downloadStore.isSupported) {
         final exists = await _downloadStore.exists(current.videoId);
         if (_loadGeneration != gen) return; // Stale tap canceled
         if (exists) {
           final size = await _downloadStore.sizeOf(current.videoId);
           final manifestTrack = _downloadManager.manifest.tracks[current.videoId];
-          if (manifestTrack != null && manifestTrack.byteSize > 0 && size == manifestTrack.byteSize) {
+          final sizeMatches = manifestTrack == null ||
+              manifestTrack.byteSize == 0 ||
+              size == manifestTrack.byteSize;
+          if (size > 0 && sizeMatches) {
             localFilePath = await _downloadStore.pathFor(current.videoId);
             pathTaken = PlaybackPath.downloaded;
-          } else if (!exists || size == 0) {
+          } else if (size == 0) {
             await _downloadManager.removeDownloadedTrack(current.videoId);
           }
         }
