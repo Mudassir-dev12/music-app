@@ -260,8 +260,10 @@ class BrowseCategoryCard extends StatelessWidget {
                         child: Image.asset(
                           assetPath,
                           fit: BoxFit.cover,
-                          cacheWidth: 160,
-                          cacheHeight: 160,
+                          filterQuality: FilterQuality.high,
+                          isAntiAlias: true,
+                          cacheWidth: 320,
+                          cacheHeight: 320,
                         ),
                       ),
                     ),
