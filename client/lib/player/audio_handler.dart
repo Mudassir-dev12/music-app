@@ -216,8 +216,9 @@ class MelodiaAudioHandler extends BaseAudioHandler with SeekHandler {
 
   Future<Duration?> playSource(AudioSource source, {Duration? initialPosition}) async {
     try {
+      await _player.pause();
       final duration = await _player.setAudioSource(source, initialPosition: initialPosition);
-      await _player.play();
+      unawaited(_player.play());
       return duration;
     } catch (e) {
       rethrow;
@@ -226,11 +227,9 @@ class MelodiaAudioHandler extends BaseAudioHandler with SeekHandler {
 
   Future<Duration?> playUrl(String url, {Duration? initialPosition}) async {
     try {
-      final duration = await _player.setUrl(url);
-      if (initialPosition != null && initialPosition > Duration.zero) {
-        await _player.seek(initialPosition);
-      }
-      await _player.play();
+      await _player.pause();
+      final duration = await _player.setUrl(url, initialPosition: initialPosition);
+      unawaited(_player.play());
       return duration;
     } catch (e) {
       rethrow;
@@ -239,11 +238,12 @@ class MelodiaAudioHandler extends BaseAudioHandler with SeekHandler {
 
   Future<Duration?> playFile(String filePath, {Duration? initialPosition}) async {
     try {
-      final duration = await _player.setFilePath(filePath);
-      if (initialPosition != null && initialPosition > Duration.zero) {
-        await _player.seek(initialPosition);
-      }
-      await _player.play();
+      await _player.pause();
+      final duration = await _player.setAudioSource(
+        AudioSource.file(filePath),
+        initialPosition: initialPosition,
+      );
+      unawaited(_player.play());
       return duration;
     } catch (e) {
       rethrow;
