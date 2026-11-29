@@ -61,7 +61,7 @@ class ArtistScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: tokens.surface2,
                           shape: BoxShape.circle,
-                          boxShadow: MelodiaTokens.cardShadow,
+                          boxShadow: tokens.cardShadows,
                         ),
                         child: ClipOval(
                           child: artist.thumbnail != null && artist.thumbnail!.isNotEmpty

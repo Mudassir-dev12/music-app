@@ -19,6 +19,7 @@ class MelodiaTokens extends ThemeExtension<MelodiaTokens> {
     this.statusWarning = const Color(0xFFFF9F0A),
     this.statusOffline = const Color(0xFFFF453A),
     this.transparent = const Color(0x00000000),
+    this.cardShadows = const [],
   });
 
   // ── Colours ──────────────────────────────────────────────────────────────
@@ -35,6 +36,7 @@ class MelodiaTokens extends ThemeExtension<MelodiaTokens> {
   final Color statusWarning;
   final Color statusOffline;
   final Color transparent;
+  final List<BoxShadow> cardShadows;
 
   // ── Type scale ───────────────────────────────────────────────────────────
   static const TextStyle largeTitle = TextStyle(fontSize: 34, fontWeight: FontWeight.w700);
@@ -92,6 +94,7 @@ class MelodiaTokens extends ThemeExtension<MelodiaTokens> {
     statusOnline:  Color(0xFF30D158),
     statusWarning: Color(0xFFFF9F0A),
     statusOffline: Color(0xFFFF453A),
+    cardShadows:   cardShadow,
   );
 
   // ── Light palette ────────────────────────────────────────────────────────
@@ -108,6 +111,7 @@ class MelodiaTokens extends ThemeExtension<MelodiaTokens> {
     statusOnline:  Color(0xFF34C759),
     statusWarning: Color(0xFFFF9500),
     statusOffline: Color(0xFFFF3B30),
+    cardShadows:   [],
   );
 
   // ── ThemeExtension overrides ─────────────────────────────────────────────
@@ -125,6 +129,7 @@ class MelodiaTokens extends ThemeExtension<MelodiaTokens> {
     Color? statusOnline,
     Color? statusWarning,
     Color? statusOffline,
+    List<BoxShadow>? cardShadows,
   }) {
     return MelodiaTokens(
       background:    background    ?? this.background,
@@ -140,6 +145,7 @@ class MelodiaTokens extends ThemeExtension<MelodiaTokens> {
       statusWarning: statusWarning ?? this.statusWarning,
       statusOffline: statusOffline ?? this.statusOffline,
       transparent:   transparent,
+      cardShadows:   cardShadows   ?? this.cardShadows,
     );
   }
 
@@ -159,6 +165,7 @@ class MelodiaTokens extends ThemeExtension<MelodiaTokens> {
       statusWarning: Color.lerp(statusWarning, other.statusWarning, t)!,
       statusOffline: Color.lerp(statusOffline, other.statusOffline, t)!,
       transparent:   transparent,
+      cardShadows:   t < 0.5 ? cardShadows : other.cardShadows,
     );
   }
 }

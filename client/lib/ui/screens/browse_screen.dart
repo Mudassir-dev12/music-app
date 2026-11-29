@@ -6,6 +6,7 @@ import '../../api/errors.dart';
 import '../../data/discovery_providers.dart';
 import '../../downloads/offline_mode.dart';
 import '../../theme/tokens.dart';
+import '../widgets/browse_category_card.dart';
 import '../widgets/busy_banner.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/error_state.dart';
@@ -17,11 +18,6 @@ import '../widgets/skeleton.dart';
 
 class BrowseScreen extends ConsumerWidget {
   const BrowseScreen({super.key});
-
-  Color _hashColor(String title, MelodiaTokens tokens) {
-    final hue = (title.hashCode.abs() % 360).toDouble();
-    return HSVColor.fromAHSV(1.0, hue, 0.55, 0.35).toColor();
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -157,36 +153,13 @@ class BrowseScreen extends ConsumerWidget {
                     itemCount: section.categories.length,
                     itemBuilder: (context, catIndex) {
                       final cat = section.categories[catIndex];
-                      final tileColor = _hashColor(cat.title, tokens);
-
-                      return Semantics(
-                        button: true,
-                        label: '${cat.title} category',
-                        child: GestureDetector(
-                          onTap: () {
-                            final encodedParams = Uri.encodeComponent(cat.params);
-                            final encodedTitle = Uri.encodeComponent(cat.title);
-                            context.push('/mood/$encodedParams?title=$encodedTitle');
-                          },
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: tileColor,
-                              borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
-                              boxShadow: MelodiaTokens.cardShadow,
-                            ),
-                            padding: const EdgeInsets.all(MelodiaTokens.spacingMd),
-                            alignment: Alignment.bottomLeft,
-                            child: Text(
-                              cat.title,
-                              style: MelodiaTokens.headline.copyWith(
-                                color: tokens.text,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
+                      return BrowseCategoryCard(
+                        title: cat.title,
+                        onTap: () {
+                          final encodedParams = Uri.encodeComponent(cat.params);
+                          final encodedTitle = Uri.encodeComponent(cat.title);
+                          context.push('/mood/$encodedParams?title=$encodedTitle');
+                        },
                       );
                     },
                   ),

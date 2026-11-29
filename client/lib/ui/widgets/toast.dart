@@ -100,7 +100,7 @@ class _ToastWidgetState extends State<_ToastWidget>
               decoration: BoxDecoration(
                 color: widget.tokens.surface2,
                 borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
-                boxShadow: MelodiaTokens.cardShadow,
+                boxShadow: widget.tokens.cardShadows,
                 border: Border.all(
                   color: widget.tokens.separator,
                   width: 0.5,

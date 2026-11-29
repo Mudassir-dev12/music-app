@@ -51,7 +51,7 @@ class TopResultCard extends ConsumerWidget {
           decoration: BoxDecoration(
             color: tokens.surface,
             borderRadius: BorderRadius.circular(MelodiaTokens.radiusHero),
-            boxShadow: MelodiaTokens.cardShadow,
+            boxShadow: tokens.cardShadows,
           ),
           child: Row(
             children: [

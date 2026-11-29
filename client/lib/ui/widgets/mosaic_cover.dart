@@ -26,7 +26,7 @@ class MosaicCover extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(MelodiaTokens.radiusHero),
-        boxShadow: MelodiaTokens.cardShadow,
+        boxShadow: tokens.cardShadows,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(MelodiaTokens.radiusHero),

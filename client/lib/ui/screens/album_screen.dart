@@ -83,7 +83,7 @@ class AlbumScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: tokens.surface2,
                           borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
-                          boxShadow: MelodiaTokens.cardShadow,
+                          boxShadow: tokens.cardShadows,
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
@@ -147,21 +147,45 @@ class AlbumScreen extends ConsumerWidget {
                       Row(
                         children: [
                           Expanded(
-                            child: FilledButton.icon(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: tokens.surface2,
-                                foregroundColor: tokens.accent,
-                                minimumSize: const Size(0, 48),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
-                                ),
-                              ),
-                              icon: Icon(Icons.play_arrow_rounded, color: tokens.accent, size: 24),
-                              label: Text(
-                                'Play',
-                                style: MelodiaTokens.headline.copyWith(color: tokens.accent),
-                              ),
-                              onPressed: () => _playAll(ref, album.tracks, shuffle: false),
+                            child: Builder(
+                              builder: (context) {
+                                final playerState = ref.watch(playerControllerProvider);
+                                final currentVid = playerState.queue.currentTrack?.videoId;
+                                final isAlbumActive = currentVid != null &&
+                                    album.tracks.any((t) => t.videoId == currentVid);
+                                final isAlbumPlaying = isAlbumActive && playerState.isPlaying;
+                                return FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: tokens.surface2,
+                                    foregroundColor: tokens.accent,
+                                    minimumSize: const Size(0, 48),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
+                                    ),
+                                  ),
+                                  icon: Icon(
+                                    isAlbumPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                                    color: tokens.accent,
+                                    size: 24,
+                                  ),
+                                  label: Text(
+                                    isAlbumPlaying ? 'Pause' : 'Play',
+                                    style: MelodiaTokens.headline.copyWith(color: tokens.accent),
+                                  ),
+                                  onPressed: () {
+                                    if (isAlbumActive) {
+                                      final controller = ref.read(playerControllerProvider.notifier);
+                                      if (playerState.isPlaying) {
+                                        controller.pause();
+                                      } else {
+                                        controller.resume();
+                                      }
+                                    } else {
+                                      _playAll(ref, album.tracks, shuffle: false);
+                                    }
+                                  },
+                                );
+                              },
                             ),
                           ),
                           const SizedBox(width: MelodiaTokens.spacingMd),

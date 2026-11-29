@@ -55,7 +55,7 @@ class MediaItemCard extends ConsumerWidget {
         borderRadius: isArtist
             ? null
             : BorderRadius.circular(MelodiaTokens.radiusCard),
-        boxShadow: MelodiaTokens.cardShadow,
+        boxShadow: tokens.cardShadows,
       ),
       child: ClipRRect(
         borderRadius: isArtist

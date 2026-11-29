@@ -255,7 +255,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                                 height: artworkSize,
                                 decoration: BoxDecoration(
                                   color: tokens.surface2,
-                                  boxShadow: MelodiaTokens.cardShadow,
+                                  boxShadow: tokens.cardShadows,
                                 ),
                                 child: currentTrack.thumbnail != null &&
                                         currentTrack.thumbnail!.isNotEmpty
@@ -489,7 +489,7 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
                       height: 320,
                       decoration: BoxDecoration(
                         color: tokens.surface2,
-                        boxShadow: MelodiaTokens.cardShadow,
+                        boxShadow: tokens.cardShadows,
                       ),
                       child: currentTrack.thumbnail != null &&
                               currentTrack.thumbnail!.isNotEmpty

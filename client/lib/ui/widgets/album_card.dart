@@ -39,7 +39,7 @@ class AlbumCard extends StatelessWidget {
                   height: width,
                   decoration: BoxDecoration(
                     color: tokens.surface2,
-                    boxShadow: MelodiaTokens.cardShadow,
+                    boxShadow: tokens.cardShadows,
                   ),
                   child: imageUrl != null && imageUrl!.isNotEmpty
                       ? CachedNetworkImage(

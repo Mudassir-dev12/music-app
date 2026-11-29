@@ -326,7 +326,7 @@ class ListenNowScreen extends ConsumerWidget {
                 decoration: BoxDecoration(
                   color: tokens.surface2,
                   borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
-                  boxShadow: MelodiaTokens.cardShadow,
+                  boxShadow: tokens.cardShadows,
                 ),
                 child: Center(
                   child: Icon(

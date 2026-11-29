@@ -37,6 +37,7 @@ abstract final class AppTheme {
       brightness: brightness,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: tokens.background,
+      shadowColor: Colors.transparent,
       extensions: <ThemeExtension<dynamic>>[tokens],
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
@@ -63,6 +64,7 @@ abstract final class AppTheme {
       iconTheme: IconThemeData(color: tokens.text),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: tokens.surface,
+        elevation: 0,
         selectedItemColor: tokens.accent,
         unselectedItemColor: tokens.textSecondary,
       ),

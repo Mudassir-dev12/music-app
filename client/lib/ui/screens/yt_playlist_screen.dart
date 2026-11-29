@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,12 +33,42 @@ class YtPlaylistScreen extends ConsumerWidget {
     }
   }
 
-  void _playAll(WidgetRef ref, List<Track> tracks, {bool shuffle = false}) {
+  bool _isPlaylistActive(WidgetRef ref, List<Track> tracks) {
+    final currentVid = ref.read(playerControllerProvider).queue.currentTrack?.videoId;
+    if (currentVid == null) return false;
+    return tracks.any((t) => t.videoId == currentVid);
+  }
+
+  void _onPlayPausePressed(WidgetRef ref, List<Track> tracks) {
     if (tracks.isEmpty) return;
-    ref.read(playerControllerProvider.notifier).playQueue(tracks, initialIndex: 0);
-    if (shuffle) {
-      ref.read(playerControllerProvider.notifier).toggleShuffle();
+    final controller = ref.read(playerControllerProvider.notifier);
+    final playerState = ref.read(playerControllerProvider);
+
+    if (_isPlaylistActive(ref, tracks)) {
+      if (playerState.isPlaying) {
+        controller.pause();
+      } else {
+        controller.resume();
+      }
+      return;
     }
+
+    final startIdx = playerState.queue.shuffle ? Random().nextInt(tracks.length) : 0;
+    controller.playList(tracks, startIdx);
+  }
+
+  void _onShufflePressed(WidgetRef ref, List<Track> tracks) {
+    if (tracks.isEmpty) return;
+    final controller = ref.read(playerControllerProvider.notifier);
+
+    if (_isPlaylistActive(ref, tracks)) {
+      controller.toggleShuffle();
+      return;
+    }
+
+    controller.setShuffle(true);
+    final startIdx = Random().nextInt(tracks.length);
+    controller.playList(tracks, startIdx);
   }
 
   @override
@@ -77,7 +109,7 @@ class YtPlaylistScreen extends ConsumerWidget {
                         decoration: BoxDecoration(
                           color: tokens.surface2,
                           borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
-                          boxShadow: MelodiaTokens.cardShadow,
+                          boxShadow: tokens.cardShadows,
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
@@ -160,34 +192,49 @@ class YtPlaylistScreen extends ConsumerWidget {
                               },
                             ),
                             const Spacer(),
-                            IconButton(
-                              tooltip: 'Shuffle play',
-                              icon: Icon(
-                                Icons.shuffle_rounded,
-                                size: 24,
-                                color: ref.watch(playerControllerProvider).queue.shuffle
-                                    ? tokens.accent
-                                    : tokens.textSecondary,
-                              ),
-                              onPressed: () => _playAll(ref, pl.tracks, shuffle: true),
-                            ),
-                            const SizedBox(width: MelodiaTokens.spacingSm),
-                            Material(
-                              color: tokens.accent,
-                              shape: const CircleBorder(),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () => _playAll(ref, pl.tracks, shuffle: false),
-                                child: SizedBox(
-                                  width: 48,
-                                  height: 48,
-                                  child: Icon(
-                                    Icons.play_arrow_rounded,
-                                    size: 30,
-                                    color: Theme.of(context).colorScheme.onPrimary,
-                                  ),
-                                ),
-                              ),
+                            Builder(
+                              builder: (context) {
+                                final playerState = ref.watch(playerControllerProvider);
+                                final isShuffle = playerState.queue.shuffle;
+                                final currentVid = playerState.queue.currentTrack?.videoId;
+                                final isThisPlaylistPlaying = currentVid != null &&
+                                    pl.tracks.any((t) => t.videoId == currentVid) &&
+                                    playerState.isPlaying;
+                                return Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      tooltip: isShuffle ? 'Shuffle on' : 'Shuffle off',
+                                      icon: Icon(
+                                        Icons.shuffle_rounded,
+                                        size: 24,
+                                        color: isShuffle ? tokens.accent : tokens.textSecondary,
+                                      ),
+                                      onPressed: () => _onShufflePressed(ref, pl.tracks),
+                                    ),
+                                    const SizedBox(width: MelodiaTokens.spacingSm),
+                                    Material(
+                                      color: tokens.accent,
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () => _onPlayPausePressed(ref, pl.tracks),
+                                        child: SizedBox(
+                                          width: 48,
+                                          height: 48,
+                                          child: Icon(
+                                            isThisPlaylistPlaying
+                                                ? Icons.pause_rounded
+                                                : Icons.play_arrow_rounded,
+                                            size: 30,
+                                            color: Theme.of(context).colorScheme.onPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
                           ],
                         ),
