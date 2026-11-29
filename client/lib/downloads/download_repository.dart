@@ -117,8 +117,8 @@ class StorageCapNotifier extends StateNotifier<int> {
   static const _key = 'melodia_download_storage_cap_mb';
   final SharedPreferences? _prefs;
 
-  // Default: 2048 MB (2 GB)
-  StorageCapNotifier(this._prefs) : super(_prefs?.getInt(_key) ?? 2048);
+  // Default: 0 (Unlimited)
+  StorageCapNotifier(this._prefs) : super(_prefs?.getInt(_key) ?? 0);
 
   Future<void> setCap(int capMb) async {
     state = capMb;
