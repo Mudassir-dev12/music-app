@@ -14,11 +14,11 @@ Melodia is a self-hosted music streaming application running entirely on our own
 
 ---
 
-## Authentication & OAuth (Phase 8)
+## Authentication (Phase 8 — VPS-Only)
 
 Melodia uses your own FastAPI backend as the single authority for accounts, sessions, and user data:
-- **Email & Password:** Argon2id password hashing, HS256 access tokens, and rotating SHA-256 refresh tokens with reuse detection (`POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`).
-- **Google & Spotify (Optional, via Supabase Auth broker):** Configured via `SUPABASE_URL` and `OAUTH_PROVIDERS=google,spotify` on the backend (`OAUTH_MAX_TOKEN_AGE_SECONDS=600`, `OAUTH_JWKS_CACHE_SECONDS=3600`, optional legacy `SUPABASE_JWT_SECRET`) and public `SUPABASE_URL` + `SUPABASE_ANON_KEY` in `client/dart_defines.json`. See [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) for the full setup guide.
+- **Email & Password:** Argon2id password hashing, HS256 access tokens, and rotating SHA-256 refresh tokens with reuse detection (`POST /auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, `PATCH /me`, `POST /me/password`, `GET /auth/config`).
+- **Account Management & Registration:** See [docs/ACCOUNTS.md](docs/ACCOUNTS.md) for creating/resetting user accounts on the VPS (`app.tools.create_user`), configuring `ALLOW_REGISTRATION`, `MAX_USERS`, and `REGISTRATION_INVITE_CODE`, and deploying with `deploy/deploy.sh`.
 - **No Embedded Credentials:** Release builds never embed account credentials or silent-login flags. Optional `DEV_LOGIN_EMAIL` / `DEV_LOGIN_PASSWORD` defines are strictly gated behind `kDebugMode` and verified absent from release bundles by `client/tool/check_no_embedded_credentials.sh` (`.ps1`).
 
 ---
