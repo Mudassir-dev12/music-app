@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:ui';
+import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'app.dart';
 import 'core/diagnostics/error_log.dart';
+import 'player/audio_handler.dart';
+import 'player/player_controller.dart';
 
 void main() {
-  runZonedGuarded(() {
+  runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
 
     // Bound decoded image memory to keep RAM usage predictable on mobile devices
@@ -34,7 +37,31 @@ void main() {
       SemanticsBinding.instance.ensureSemantics();
     }
 
-    runApp(const ProviderScope(child: MelodiaApp()));
+    MelodiaAudioHandler? audioHandler;
+    try {
+      audioHandler = await AudioService.init<MelodiaAudioHandler>(
+        builder: () => MelodiaAudioHandler(),
+        config: const AudioServiceConfig(
+          androidNotificationChannelId: 'app.melodia.melodia.channel.audio',
+          androidNotificationChannelName: 'Melodia Playback',
+          androidNotificationOngoing: true,
+          androidStopForegroundOnPause: true,
+          androidNotificationIcon: 'mipmap/ic_launcher',
+        ),
+      );
+    } catch (e, st) {
+      errorLogService.record(e, st, errorType: 'AudioServiceInit');
+    }
+
+    runApp(
+      ProviderScope(
+        overrides: [
+          if (audioHandler != null)
+            audioHandlerProvider.overrideWithValue(audioHandler),
+        ],
+        child: const MelodiaApp(),
+      ),
+    );
   }, (error, stack) {
     errorLogService.record(error, stack, errorType: 'ZoneError');
   });
