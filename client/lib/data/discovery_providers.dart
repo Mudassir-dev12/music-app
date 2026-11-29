@@ -60,7 +60,7 @@ final moodPlaylistsProvider =
   return ref.watch(discoveryApiProvider).getMoodPlaylists(params);
 });
 
-final _thumbQueue = _ConcurrencyGate(maxConcurrent: 5);
+final _thumbQueue = _ConcurrencyGate(maxConcurrent: 2);
 
 class _ConcurrencyGate {
   _ConcurrencyGate({required this.maxConcurrent});
@@ -76,7 +76,10 @@ class _ConcurrencyGate {
     }
     _active++;
     try {
-      return await fn();
+      final result = await fn();
+      // Gentle pacing to avoid 429 rate limits when loading 40+ Browse cards.
+      await Future<void>.delayed(const Duration(milliseconds: 120));
+      return result;
     } finally {
       _active--;
       if (_waiters.isNotEmpty) {
@@ -148,19 +151,28 @@ final categoryThumbnailProvider = FutureProvider.family<String?,
   }
 
   if (foundUrl == null && arg.title.trim().isNotEmpty) {
-    try {
-      final api = ref.watch(discoveryApiProvider);
-      final searchRes = await _thumbQueue.run(
-        () => api.searchFilter(arg.title.trim(), 'playlists'),
-      );
-      for (final item in searchRes.results) {
-        if (item.thumbnail != null && item.thumbnail!.isNotEmpty) {
-          foundUrl = item.thumbnail;
+    final api = ref.watch(discoveryApiProvider);
+    final query = arg.title.trim();
+    for (final filter in const ['playlists', 'songs']) {
+      if (foundUrl != null) break;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          final searchRes = await _thumbQueue.run(
+            () => api.searchFilter(query, filter),
+          );
+          for (final item in searchRes.results) {
+            if (item.thumbnail != null && item.thumbnail!.isNotEmpty) {
+              foundUrl = item.thumbnail;
+              break;
+            }
+          }
           break;
+        } catch (_) {
+          if (attempt == 0) {
+            await Future<void>.delayed(const Duration(seconds: 2));
+          }
         }
       }
-    } catch (_) {
-      // Do not keepAlive on error so subsequent visits can retry.
     }
   }
 
