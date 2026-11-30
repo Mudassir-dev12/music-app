@@ -168,4 +168,51 @@ void main() {
     expect(api.logoutAllCalled, isTrue);
     expect(container.read(sessionProvider).isSignedIn, isFalse);
   });
+
+  testWidgets('Change Password dialog opens, submits, and closes without assertion errors', (tester) async {
+    final api = _FakeAcctAuthApi();
+
+    final container = ProviderContainer(
+      overrides: [
+        authApiProvider.overrideWithValue(api),
+        tokenStoreProvider.overrideWithValue(_MemStore()),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    container.read(sessionProvider.notifier).setAuthenticatedSession(
+          UserOut(
+            id: 'u1',
+            email: 'user@example.com',
+            displayName: 'User',
+            createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
+          ),
+          'access-1',
+        );
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(
+            body: SingleChildScrollView(child: AccountSettingsSection()),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Change Password'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextFormField).at(0), 'OldPassword123!');
+    await tester.enterText(find.byType(TextFormField).at(1), 'NewPassword456!');
+    await tester.enterText(find.byType(TextFormField).at(2), 'NewPassword456!');
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Password updated. Other devices signed out.'), findsOneWidget);
+  });
 }

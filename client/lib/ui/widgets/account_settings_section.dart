@@ -71,128 +71,13 @@ class _AccountSettingsSectionState
   }
 
   Future<void> _showChangePasswordDialog(int minLength) async {
-    final tokens = Theme.of(context).extension<MelodiaTokens>()!;
-    final formKey = GlobalKey<FormState>();
-    final currentCtrl = TextEditingController();
-    final newCtrl = TextEditingController();
-    final confirmCtrl = TextEditingController();
-    String? dialogError;
-    bool saving = false;
-
-    await showDialog<void>(
+    final updated = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          backgroundColor: tokens.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(MelodiaTokens.radiusSheet),
-          ),
-          title: Text(
-            'Change Password',
-            style: MelodiaTokens.title3.copyWith(color: tokens.text),
-          ),
-          content: SingleChildScrollView(
-            child: Form(
-              key: formKey,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (dialogError != null) ...[
-                    Text(
-                      dialogError!,
-                      style: MelodiaTokens.footnote.copyWith(color: tokens.accent),
-                    ),
-                    const SizedBox(height: MelodiaTokens.spacingSm),
-                  ],
-                  TextFormField(
-                    controller: currentCtrl,
-                    obscureText: true,
-                    decoration:
-                        const InputDecoration(labelText: 'Current password'),
-                    validator: (v) => (v == null || v.isEmpty)
-                        ? 'Enter your current password.'
-                        : null,
-                  ),
-                  const SizedBox(height: MelodiaTokens.spacingMd),
-                  TextFormField(
-                    controller: newCtrl,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      labelText: 'New password',
-                      helperText: 'At least $minLength characters.',
-                    ),
-                    validator: (v) => (v == null || v.length < minLength)
-                        ? 'Use at least $minLength characters.'
-                        : null,
-                  ),
-                  const SizedBox(height: MelodiaTokens.spacingMd),
-                  TextFormField(
-                    controller: confirmCtrl,
-                    obscureText: true,
-                    decoration:
-                        const InputDecoration(labelText: 'Confirm new password'),
-                    validator: (v) =>
-                        v != newCtrl.text ? 'Passwords do not match.' : null,
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: saving ? null : () => Navigator.of(dialogCtx).pop(),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: saving
-                  ? null
-                  : () async {
-                      if (!formKey.currentState!.validate()) return;
-                      setDialogState(() {
-                        saving = true;
-                        dialogError = null;
-                      });
-                      try {
-                        await ref.read(sessionProvider.notifier).changePassword(
-                              currentPassword: currentCtrl.text,
-                              newPassword: newCtrl.text,
-                            );
-                        if (dialogCtx.mounted) {
-                          Navigator.of(dialogCtx).pop();
-                        }
-                        if (mounted) {
-                          _showSnack(
-                              'Password updated. Other devices signed out.');
-                        }
-                      } on ApiError catch (e) {
-                        setDialogState(() {
-                          saving = false;
-                          dialogError = e.message;
-                        });
-                      } catch (_) {
-                        setDialogState(() {
-                          saving = false;
-                          dialogError = 'Could not update password.';
-                        });
-                      }
-                    },
-              child: saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Text('Save'),
-            ),
-          ],
-        ),
-      ),
+      builder: (_) => _ChangePasswordDialog(minLength: minLength),
     );
-
-    currentCtrl.dispose();
-    newCtrl.dispose();
-    confirmCtrl.dispose();
+    if (updated == true && mounted) {
+      _showSnack('Password updated. Other devices signed out.');
+    }
   }
 
   Future<void> _confirmSignOutAll() async {
@@ -402,6 +287,144 @@ class _AccountSettingsSectionState
           ],
         ],
       ),
+    );
+  }
+}
+
+class _ChangePasswordDialog extends ConsumerStatefulWidget {
+  const _ChangePasswordDialog({required this.minLength});
+
+  final int minLength;
+
+  @override
+  ConsumerState<_ChangePasswordDialog> createState() =>
+      _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends ConsumerState<_ChangePasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _currentCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+
+  String? _dialogError;
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _currentCtrl.dispose();
+    _newCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _dialogError = null;
+    });
+    try {
+      await ref.read(sessionProvider.notifier).changePassword(
+            currentPassword: _currentCtrl.text,
+            newPassword: _newCtrl.text,
+          );
+      if (mounted) {
+        Navigator.of(context).pop(true);
+      }
+    } on ApiError catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _dialogError = e.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _dialogError = 'Could not update password.';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = Theme.of(context).extension<MelodiaTokens>()!;
+
+    return AlertDialog(
+      backgroundColor: tokens.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(MelodiaTokens.radiusSheet),
+      ),
+      title: Text(
+        'Change Password',
+        style: MelodiaTokens.title3.copyWith(color: tokens.text),
+      ),
+      content: SingleChildScrollView(
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_dialogError != null) ...[
+                Text(
+                  _dialogError!,
+                  style: MelodiaTokens.footnote.copyWith(color: tokens.accent),
+                ),
+                const SizedBox(height: MelodiaTokens.spacingSm),
+              ],
+              TextFormField(
+                controller: _currentCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Current password'),
+                validator: (v) => (v == null || v.isEmpty)
+                    ? 'Enter your current password.'
+                    : null,
+              ),
+              const SizedBox(height: MelodiaTokens.spacingMd),
+              TextFormField(
+                controller: _newCtrl,
+                obscureText: true,
+                decoration: InputDecoration(
+                  labelText: 'New password',
+                  helperText: 'At least ${widget.minLength} characters.',
+                ),
+                validator: (v) => (v == null || v.length < widget.minLength)
+                    ? 'Use at least ${widget.minLength} characters.'
+                    : null,
+              ),
+              const SizedBox(height: MelodiaTokens.spacingMd),
+              TextFormField(
+                controller: _confirmCtrl,
+                obscureText: true,
+                decoration:
+                    const InputDecoration(labelText: 'Confirm new password'),
+                validator: (v) =>
+                    v != _newCtrl.text ? 'Passwords do not match.' : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: _saving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Text('Save'),
+        ),
+      ],
     );
   }
 }
