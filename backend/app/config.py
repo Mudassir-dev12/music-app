@@ -95,6 +95,15 @@ class Settings(BaseSettings):
     PREFETCH_MAX_PER_MIN: int = 30
     PREFETCH_GLOBAL_MB_PER_DAY: int = 300
 
+    # Phase 9: Personalized Recommendation Engine Weights & Cache
+    REC_WEIGHT_ARTISTS: float = 0.30
+    REC_WEIGHT_GENRES: float = 0.25
+    REC_WEIGHT_HISTORY: float = 0.20
+    REC_WEIGHT_LANGUAGES: float = 0.10
+    REC_WEIGHT_MOODS: float = 0.10
+    REC_WEIGHT_TRENDING: float = 0.05
+    REC_CACHE_TTL_SECONDS: int = 900
+
     @property
     def cors_origins_list(self) -> List[str]:
         if not self.CORS_ORIGINS:

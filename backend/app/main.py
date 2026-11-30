@@ -16,6 +16,7 @@ from app.routes import (
     likes,
     me,
     playlists,
+    preferences,
     search,
     tracks,
 )
@@ -89,6 +90,7 @@ if origins or settings.APP_ENV == "development":
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(me.router)
+app.include_router(preferences.router)
 app.include_router(history.router)
 app.include_router(likes.router)
 app.include_router(playlists.router)

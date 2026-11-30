@@ -6,6 +6,14 @@ from app.config import settings
 from app.db.models import User
 from app.db.session import get_db_session
 from app.ratelimit import rate_limiter
+from app.routes.preferences import default_recommendation_engine
+from app.services.artist_catalog import (
+    ARTIST_GROUPS,
+    GENRE_GROUPS,
+    LANGUAGES,
+    MOODS,
+    list_onboarding_artists,
+)
 from app.services.discovery_service import default_discovery_service
 from app.sources.models import (
     ChartsResponse,
@@ -74,5 +82,60 @@ async def get_mood_playlists(
         )
 
     res, cache_status = await default_discovery_service.get_mood_playlists(db, params=params)
+    response.headers["X-Cache"] = cache_status
+    return res
+
+
+@router.get("/onboarding/catalog")
+async def get_onboarding_catalog(
+    user: User = Depends(rate_limiter),
+):
+    return {
+        "genres": GENRE_GROUPS,
+        "artist_categories": list(ARTIST_GROUPS.keys()),
+        "moods": MOODS,
+        "languages": LANGUAGES,
+    }
+
+
+@router.get("/onboarding/artists")
+async def get_onboarding_artists(
+    category: Optional[str] = Query(None),
+    q: Optional[str] = Query(None),
+    resolve_images: bool = Query(False),
+    user: User = Depends(rate_limiter),
+    db: AsyncSession = Depends(get_db_session),
+):
+    artists = await list_onboarding_artists(
+        default_discovery_service,
+        db,
+        category=category,
+        query=q,
+        resolve_images=resolve_images,
+    )
+    return {"artists": artists}
+
+
+@router.get("/personalized", response_model=HomeResponse)
+async def get_personalized_feed(
+    response: Response,
+    batch: int = Query(0, ge=0, le=1),
+    user: User = Depends(rate_limiter),
+    db: AsyncSession = Depends(get_db_session),
+):
+    res, cache_status = await default_recommendation_engine.get_personalized_feed(
+        db, user.id, batch=batch
+    )
+    response.headers["X-Cache"] = cache_status
+    return res
+
+
+@router.get("/trending-pk", response_model=HomeResponse)
+async def get_trending_pk(
+    response: Response,
+    user: User = Depends(rate_limiter),
+    db: AsyncSession = Depends(get_db_session),
+):
+    res, cache_status = await default_recommendation_engine.get_trending_pakistan(db)
     response.headers["X-Cache"] = cache_status
     return res
