@@ -264,3 +264,59 @@ class PlaylistTrack(Base):
     playlist = relationship("Playlist", back_populates="tracks")
     track = relationship("Track")
 
+
+class UserMusicPreferences(Base):
+    __tablename__ = "user_music_preferences"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    preferred_genres = Column(Text, nullable=False, default="[]")
+    favourite_artists = Column(Text, nullable=False, default="[]")
+    preferred_languages = Column(Text, nullable=False, default="[]")
+    preferred_moods = Column(Text, nullable=False, default="[]")
+    onboarding_completed = Column(Boolean, nullable=False, default=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.datetime.now(datetime.timezone.utc),
+        nullable=False,
+    )
+    updated_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.datetime.now(datetime.timezone.utc),
+        nullable=False,
+    )
+
+
+class UserRecommendationHistory(Base):
+    __tablename__ = "user_recommendation_history"
+
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    user_id = Column(
+        String(36),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    song_video_id = Column(String(32), nullable=False, index=True)
+    recommendation_source = Column(String(64), nullable=False)
+    interaction_type = Column(String(32), nullable=False)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.datetime.now(datetime.timezone.utc),
+        nullable=False,
+    )
+
+    __table_args__ = (
+        Index(
+            "ix_user_rec_history_user_created",
+            "user_id",
+            "created_at",
+        ),
+    )
+

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'core/brand.dart';
 import 'core/config.dart' as config;
 import 'core/connectivity/connectivity_controller.dart';
+import 'data/preferences_providers.dart';
 import 'player/history_outbox.dart';
 import 'player/persistence.dart';
 import 'player/player_controller.dart';
@@ -24,6 +25,7 @@ import 'ui/screens/library_screen.dart';
 import 'ui/screens/listen_now_screen.dart';
 import 'ui/screens/mood_playlists_screen.dart';
 import 'ui/screens/now_playing_screen.dart';
+import 'ui/screens/onboarding/onboarding_flow_screen.dart';
 import 'ui/screens/playlist_screen.dart';
 import 'ui/screens/queue_panel_screen.dart';
 import 'ui/screens/search_screen.dart';
@@ -50,13 +52,18 @@ class _RouterRefreshNotifier extends ChangeNotifier {
     _sub = ref.listen<SessionState>(sessionProvider, (_, __) {
       notifyListeners();
     });
+    _prefSub = ref.listen(musicPreferencesProvider, (_, __) {
+      notifyListeners();
+    });
   }
 
   late final ProviderSubscription<SessionState> _sub;
+  late final ProviderSubscription _prefSub;
 
   @override
   void dispose() {
     _sub.close();
+    _prefSub.close();
     super.dispose();
   }
 }
@@ -90,9 +97,25 @@ final routerProvider = Provider<GoRouter>((ref) {
             '/listen-now';
       }
 
+      if (isSignedIn && session.user?.id != 'offline_user') {
+        final prefs = ref.read(musicPreferencesProvider).valueOrNull;
+        if (prefs != null) {
+          if (!prefs.onboardingCompleted && path != '/onboarding') {
+            return '/onboarding';
+          }
+          if (prefs.onboardingCompleted && path == '/onboarding') {
+            return '/listen-now';
+          }
+        }
+      }
+
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingFlowScreen(),
+      ),
       GoRoute(
         path: '/sign-in',
         builder: (context, state) => SignInScreen(

@@ -31,6 +31,9 @@ class ListenNowScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
+    final batch0Async = ref.watch(personalizedBatch0Provider);
+    final batch1Async = ref.watch(personalizedBatch1Provider);
+    final trendingPkAsync = ref.watch(trendingPkProvider);
     final homeFeedAsync = ref.watch(homeFeedProvider);
     final chartsAsync = ref.watch(chartsProvider(null));
     final recentAsync = ref.watch(recentProvider);
@@ -64,31 +67,18 @@ class ListenNowScreen extends ConsumerWidget {
       title: 'Listen Now',
       trailing: settingsButton,
       slivers: [
-        // 1. Home Feed / Shelves
-        homeFeedAsync.when(
+        // 1. Personalized Feed Batch 0 (loads immediately; falls back to homeFeedProvider)
+        batch0Async.when(
           data: (shelves) {
             if (shelves.isEmpty) {
-              // Fallback to charts preview if home feed returned no shelves
-              return chartsAsync.maybeWhen(
-                data: (chartShelves) {
-                  if (chartShelves.isEmpty) {
+              return homeFeedAsync.maybeWhen(
+                data: (fallbackShelves) {
+                  if (fallbackShelves.isEmpty) {
                     return const SliverToBoxAdapter(child: SizedBox.shrink());
                   }
-                  final topShelf = chartShelves.first;
                   return SliverList(
                     delegate: SliverChildListDelegate([
-                      SectionHeader(
-                        title: 'Top Hits',
-                        subtitle: topShelf.subtitle ?? 'Trending music for you',
-                      ),
-                      const SizedBox(height: MelodiaTokens.spacingMd),
-                      AlbumCarousel(
-                        height: 245,
-                        children: topShelf.items.map((item) {
-                          return MediaItemCard(item: item, width: 170);
-                        }).toList(),
-                      ),
-                      const SizedBox(height: MelodiaTokens.spacingXl),
+                      for (final s in fallbackShelves) ShelfSection(shelf: s),
                     ]),
                   );
                 },
@@ -97,12 +87,10 @@ class ListenNowScreen extends ConsumerWidget {
             }
 
             final widgets = <Widget>[];
-
-            // A. Top Picks hero section (first shelf with large cards)
             final topShelf = shelves.first;
             widgets.add(
               SectionHeader(
-                title: 'Top Picks',
+                title: topShelf.title,
                 subtitle: topShelf.subtitle ?? 'Hand-picked music for today',
               ),
             );
@@ -120,7 +108,6 @@ class ListenNowScreen extends ConsumerWidget {
             );
             widgets.add(const SizedBox(height: MelodiaTokens.spacingXl));
 
-            // B. Remaining discovery shelves
             for (int i = 1; i < shelves.length; i++) {
               widgets.add(ShelfSection(shelf: shelves[i]));
             }
@@ -141,7 +128,7 @@ class ListenNowScreen extends ConsumerWidget {
               return SliverToBoxAdapter(
                 child: BusyBanner(
                   retryAfterSeconds: err.retryAfterSeconds,
-                  onRetry: () => ref.invalidate(homeFeedProvider),
+                  onRetry: () => ref.invalidate(personalizedBatch0Provider),
                 ),
               );
             }
@@ -149,15 +136,61 @@ class ListenNowScreen extends ConsumerWidget {
               return SliverToBoxAdapter(
                 child: BusyBanner(
                   retryAfterSeconds: err.retryAfterSeconds,
-                  onRetry: () => ref.invalidate(homeFeedProvider),
+                  onRetry: () => ref.invalidate(personalizedBatch0Provider),
                 ),
               );
             }
-            return const SliverToBoxAdapter(child: SizedBox.shrink());
+            return homeFeedAsync.maybeWhen(
+              data: (fallbackShelves) => SliverList(
+                delegate: SliverChildListDelegate([
+                  for (final s in fallbackShelves) ShelfSection(shelf: s),
+                ]),
+              ),
+              orElse: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+            );
           },
         ),
 
-        // 2. Charts Preview Section
+        // 1b. Personalized Feed Batch 1 (progressive lazy-loaded shelves)
+        batch1Async.maybeWhen(
+          data: (moreShelves) {
+            if (moreShelves.isEmpty) {
+              return const SliverToBoxAdapter(child: SizedBox.shrink());
+            }
+            return SliverList(
+              delegate: SliverChildListDelegate([
+                for (final s in moreShelves) ShelfSection(shelf: s),
+              ]),
+            );
+          },
+          loading: () => const SliverToBoxAdapter(
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: MelodiaTokens.spacingLg,
+                vertical: MelodiaTokens.spacingSm,
+              ),
+              child: SkeletonCardList(count: 2),
+            ),
+          ),
+          orElse: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+        ),
+
+        // 2. Trending & Popular Picks in Pakistan
+        trendingPkAsync.maybeWhen(
+          data: (pkShelves) {
+            if (pkShelves.isEmpty) {
+              return const SliverToBoxAdapter(child: SizedBox.shrink());
+            }
+            return SliverList(
+              delegate: SliverChildListDelegate([
+                for (final s in pkShelves.skip(2)) ShelfSection(shelf: s),
+              ]),
+            );
+          },
+          orElse: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+        ),
+
+        // 2b. Charts Preview Section
         chartsAsync.maybeWhen(
           data: (chartShelves) {
             if (chartShelves.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
