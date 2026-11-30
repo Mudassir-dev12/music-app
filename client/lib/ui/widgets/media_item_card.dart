@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../api/discovery_models.dart';
+import '../../api/preferences_api.dart';
 import '../../player/player_controller.dart';
 import '../../theme/tokens.dart';
 
@@ -23,6 +24,11 @@ class MediaItemCard extends ConsumerWidget {
     switch (item.type) {
       case MediaItemType.song:
         ref.read(playerControllerProvider.notifier).playTrack(item.toTrack());
+        ref.read(preferencesApiProvider).logInteraction(
+              videoId: item.id,
+              source: 'home_feed',
+              type: 'played',
+            );
         break;
       case MediaItemType.album:
         final id = item.browseId ?? item.id;
@@ -30,7 +36,11 @@ class MediaItemCard extends ConsumerWidget {
         break;
       case MediaItemType.artist:
         final id = item.browseId ?? item.id;
-        if (id.isNotEmpty) context.push('/artist/$id');
+        if (id.startsWith('search:')) {
+          context.go('/search');
+        } else if (id.isNotEmpty) {
+          context.push('/artist/$id');
+        }
         break;
       case MediaItemType.playlist:
         final id = item.playlistId ?? item.id;

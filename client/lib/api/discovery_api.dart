@@ -168,4 +168,27 @@ class DiscoveryApi {
       return null;
     }
   }
+
+  /// GET /discover/personalized?batch=
+  Future<List<Shelf>> getPersonalizedFeed({int batch = 0}) async {
+    final res = await _getCachedOrFetch(
+      'disc_cache_personalized_${batch}_v1',
+      () => _client.get(
+        '/discover/personalized',
+        queryParams: {'batch': batch.toString()},
+      ),
+    );
+    final list = res['shelves'] as List<dynamic>? ?? [];
+    return list.map((e) => Shelf.fromJson(e as Map<String, dynamic>)).toList();
+  }
+
+  /// GET /discover/trending-pk
+  Future<List<Shelf>> getTrendingPakistan() async {
+    final res = await _getCachedOrFetch(
+      'disc_cache_trending_pk_v1',
+      () => _client.get('/discover/trending-pk'),
+    );
+    final list = res['shelves'] as List<dynamic>? ?? [];
+    return list.map((e) => Shelf.fromJson(e as Map<String, dynamic>)).toList();
+  }
 }

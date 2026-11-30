@@ -38,6 +38,21 @@ final homeFeedProvider = FutureProvider<List<Shelf>>((ref) async {
   return ref.watch(discoveryApiProvider).getHome();
 });
 
+/// Personalized feed batch 0 (fast core shelves)
+final personalizedBatch0Provider = FutureProvider<List<Shelf>>((ref) async {
+  return ref.watch(discoveryApiProvider).getPersonalizedFeed(batch: 0);
+});
+
+/// Personalized feed batch 1 (extended lazy-loaded shelves)
+final personalizedBatch1Provider = FutureProvider<List<Shelf>>((ref) async {
+  return ref.watch(discoveryApiProvider).getPersonalizedFeed(batch: 1);
+});
+
+/// Trending & Popular Picks in Pakistan
+final trendingPkProvider = FutureProvider<List<Shelf>>((ref) async {
+  return ref.watch(discoveryApiProvider).getTrendingPakistan();
+});
+
 /// Charts shelves
 final chartsProvider =
     FutureProvider.family<List<Shelf>, String?>((ref, country) async {

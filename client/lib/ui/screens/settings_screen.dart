@@ -10,6 +10,7 @@ import '../../player/prefetch_coordinator.dart';
 import '../../theme/theme_controller.dart';
 import '../../theme/tokens.dart';
 import '../widgets/account_settings_section.dart';
+import '../widgets/music_preferences_section.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -114,6 +115,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // 0. ACCOUNT
           _buildSectionHeader(tokens, 'ACCOUNT'),
           const AccountSettingsSection(),
+          const SizedBox(height: MelodiaTokens.spacingXl),
+
+          // 0b. MUSIC PREFERENCES
+          _buildSectionHeader(tokens, 'MUSIC PREFERENCES'),
+          const MusicPreferencesSection(),
           const SizedBox(height: MelodiaTokens.spacingXl),
 
           // 1. APPEARANCE
