@@ -17,7 +17,7 @@ from app.db.models import (
     UserMusicPreferences,
     UserRecommendationHistory,
 )
-from app.services.artist_catalog import ARTIST_GROUPS, resolve_artist_meta
+from app.services.artist_catalog import ARTIST_GROUPS
 from app.sources.models import Artist, HomeResponse, MediaItem, Shelf, Track
 
 logger = logging.getLogger("music_app.recommendation_engine")
@@ -303,23 +303,25 @@ class RecommendationEngine:
                     )
                 )
 
-            # Your Favourite Artists (artist cards with resolved thumbnails)
+            # Your Favourite Artists (use cached metadata to avoid upstream burst)
             if fav_artists:
+                from app.services.artist_catalog import get_cached_artist_meta
+
                 artist_metas = await asyncio.gather(
                     *[
-                        resolve_artist_meta(self._discovery, db, name)
+                        get_cached_artist_meta(name)
                         for name in fav_artists[:10]
                     ]
                 )
                 artist_cards = [
                     MediaItem(
                         type="artist",
-                        id=m.get("browse_id") or f"search:{m['name']}",
-                        title=m["name"],
+                        id=(meta or {}).get("browse_id") or f"search:{name}",
+                        title=name,
                         subtitle="Favourite Artist",
-                        thumbnail=m.get("thumbnail"),
+                        thumbnail=(meta or {}).get("thumbnail"),
                     )
-                    for m in artist_metas
+                    for name, meta in zip(fav_artists[:10], artist_metas)
                 ]
                 shelves.append(
                     Shelf(

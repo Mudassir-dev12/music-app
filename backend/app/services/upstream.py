@@ -41,6 +41,8 @@ class UpstreamLimiter:
             self._max_per_minute = max_per_minute
 
     async def acquire(self) -> None:
+        if self._max_per_minute <= 0:
+            return
         async with self._lock:
             now = time.time()
             # Prune timestamps older than 60 seconds

@@ -165,8 +165,24 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
     return Scaffold(
       backgroundColor: tokens.background,
       body: SafeArea(
-        child: Column(
-          children: [
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Container(
+              margin: MediaQuery.sizeOf(context).width > 640
+                  ? const EdgeInsets.symmetric(vertical: 24, horizontal: 16)
+                  : EdgeInsets.zero,
+              decoration: BoxDecoration(
+                color: MediaQuery.sizeOf(context).width > 640
+                    ? tokens.surface
+                    : tokens.background,
+                borderRadius: MediaQuery.sizeOf(context).width > 640
+                    ? BorderRadius.circular(MelodiaTokens.radiusSheet)
+                    : BorderRadius.zero,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
             if (_step > 0)
               Padding(
                 padding: const EdgeInsets.symmetric(
@@ -219,6 +235,9 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
               ),
             ),
           ],
+        ),
+            ),
+          ),
         ),
       ),
     );
@@ -432,6 +451,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                       child: ChoiceChip(
                         label: Text(label),
                         selected: selected,
+                        side: BorderSide.none,
                         onSelected: (_) {
                           setState(() => _selectedArtistCategory = cat);
                         },
@@ -550,6 +570,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                   return FilterChip(
                     label: Text(mood),
                     selected: selected,
+                    side: BorderSide.none,
                     selectedColor: tokens.accent.withValues(alpha: 0.18),
                     checkmarkColor: tokens.accent,
                     onSelected: (val) {
@@ -604,6 +625,7 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
                   return FilterChip(
                     label: Text(lang),
                     selected: selected,
+                    side: BorderSide.none,
                     selectedColor: tokens.accent.withValues(alpha: 0.18),
                     checkmarkColor: tokens.accent,
                     onSelected: (val) {
@@ -707,7 +729,6 @@ class _OnboardingFlowScreenState extends ConsumerState<OnboardingFlowScreen> {
       padding: const EdgeInsets.all(MelodiaTokens.spacingMd),
       decoration: BoxDecoration(
         color: tokens.surface,
-        border: Border(top: BorderSide(color: tokens.separator)),
       ),
       child: Row(
         children: [
@@ -773,12 +794,8 @@ class _GenreCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected
               ? tokens.accent.withValues(alpha: 0.16)
-              : tokens.surface,
+              : tokens.surface2,
           borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
-          border: Border.all(
-            color: selected ? tokens.accent : tokens.separator,
-            width: selected ? 1.5 : 1,
-          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -839,10 +856,9 @@ class _ArtistCircleCard extends StatelessWidget {
                 padding: const EdgeInsets.all(2.5),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: selected ? tokens.accent : tokens.separator,
-                    width: selected ? 2.5 : 1,
-                  ),
+                  color: selected
+                      ? tokens.accent.withValues(alpha: 0.22)
+                      : tokens.surface2,
                 ),
                 child: ClipOval(
                   child: (thumb != null && thumb.isNotEmpty)

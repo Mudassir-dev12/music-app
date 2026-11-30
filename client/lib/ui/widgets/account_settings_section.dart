@@ -245,13 +245,31 @@ class _AccountSettingsSectionState
               spacing: MelodiaTokens.spacingSm,
               runSpacing: MelodiaTokens.spacingSm,
               children: [
-                OutlinedButton(
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: tokens.surface2,
+                    foregroundColor: tokens.text,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
+                      side: BorderSide.none,
+                    ),
+                  ),
                   onPressed: _signingOut
                       ? null
                       : () => _showChangePasswordDialog(minPwdLen),
                   child: const Text('Change Password'),
                 ),
-                OutlinedButton(
+                FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: tokens.surface2,
+                    foregroundColor: tokens.text,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
+                      side: BorderSide.none,
+                    ),
+                  ),
                   onPressed: _signingOut
                       ? null
                       : () async {

@@ -136,11 +136,6 @@ class AuthMessageBanner extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(MelodiaTokens.radiusCard),
-          border: Border.all(
-            color: isError
-                ? tokens.accent.withValues(alpha: 0.35)
-                : tokens.separator,
-          ),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,

@@ -143,6 +143,11 @@ void main() {
     expect(find.text('Atif Aslam'), findsOneWidget);
     expect(find.text('Pakistani Pop'), findsOneWidget);
     expect(find.text('Chill & Relaxing'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Urdu'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     expect(find.text('Urdu'), findsOneWidget);
 
     await tester.tap(find.text('Create My Music Feed'));

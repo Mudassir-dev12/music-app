@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     REDIS_URL: str = ""
 
     MAX_CONCURRENT_STREAMS: int = 20
-    RATE_LIMIT_PER_MIN: int = 120
+    RATE_LIMIT_PER_MIN: int = 600
     DAILY_AUDIO_MB_PER_USER: int = 68266
     MONTHLY_AUDIO_GB_GLOBAL: int = 2048
 
@@ -65,8 +65,8 @@ class Settings(BaseSettings):
     # Phase 4: Discovery, Upstream Limiter & Cache TTLs
     YTMUSIC_LOCATION: str = "US"
     YTMUSIC_LANGUAGE: str = "en"
-    YTM_MAX_CONCURRENT_UPSTREAM: int = 4
-    YTM_MAX_UPSTREAM_PER_MIN: int = 60
+    YTM_MAX_CONCURRENT_UPSTREAM: int = 12
+    YTM_MAX_UPSTREAM_PER_MIN: int = 300
     TTL_HOME: int = 1800
     TTL_CHARTS: int = 3600
     TTL_MOODS: int = 86400

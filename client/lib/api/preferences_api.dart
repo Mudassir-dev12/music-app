@@ -148,7 +148,7 @@ class PreferencesApi {
               jsonDecode(raw) as Map<String, dynamic>);
         }
       } catch (_) {}
-      rethrow;
+      return const MusicPreferences(onboardingCompleted: false);
     }
   }
 
