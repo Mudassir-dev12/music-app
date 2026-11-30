@@ -984,6 +984,8 @@ class _SummaryCard extends StatelessWidget {
                   .map(
                     (e) => Chip(
                       label: Text(e),
+                      side: BorderSide.none,
+                      backgroundColor: tokens.surface2,
                       visualDensity: VisualDensity.compact,
                     ),
                   )

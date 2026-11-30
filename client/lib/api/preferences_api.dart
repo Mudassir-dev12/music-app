@@ -203,18 +203,133 @@ class PreferencesApi {
     String? query,
     bool resolveImages = false,
   }) async {
-    final params = <String, String>{
-      if (category != null && category.isNotEmpty) 'category': category,
-      if (query != null && query.isNotEmpty) 'q': query,
-      if (resolveImages) 'resolve_images': 'true',
-    };
-    final res = await _client.get(
-      '/discover/onboarding/artists',
-      queryParams: params,
-    );
-    final list = (res as Map<String, dynamic>)['artists'] as List<dynamic>? ?? [];
-    return list
-        .map((e) => OnboardingArtist.fromJson(e as Map<String, dynamic>))
-        .toList();
+    try {
+      final params = <String, String>{
+        if (category != null && category.isNotEmpty) 'category': category,
+        if (query != null && query.isNotEmpty) 'q': query,
+        if (resolveImages) 'resolve_images': 'true',
+      };
+      final res = await _client.get(
+        '/discover/onboarding/artists',
+        queryParams: params,
+      );
+      final list =
+          (res as Map<String, dynamic>)['artists'] as List<dynamic>? ?? [];
+      return list
+          .map((e) => OnboardingArtist.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      return _fallbackOnboardingArtists(category: category, query: query);
+    }
+  }
+
+  static const Map<String, List<String>> _fallbackArtistGroups = {
+    'Pakistani Artists': [
+      'Atif Aslam',
+      'Ali Zafar',
+      'Asim Azhar',
+      'Abdul Hannan',
+      'Hasan Raheem',
+      'Talha Anjum',
+      'Talha Yunus',
+      'Young Stunners',
+      'Faris Shafi',
+      'Umair',
+      'Kaifi Khalil',
+      'Aima Baig',
+      'Momina Mustehsan',
+      'Shae Gill',
+      'Rahat Fateh Ali Khan',
+      'Nusrat Fateh Ali Khan',
+      'Strings',
+      'Jal',
+      'Bayaan',
+      'Kashmir',
+      'Abrar-ul-Haq',
+      'Sajjad Ali',
+      'Shafqat Amanat Ali',
+      'Ali Sethi',
+      'Quratulain Balouch',
+      'Bilal Saeed',
+      'Sahir Ali Bagga',
+      'Asrar',
+    ],
+    'Indian / Bollywood Artists': [
+      'Arijit Singh',
+      'Shreya Ghoshal',
+      'Sonu Nigam',
+      'Armaan Malik',
+      'Vishal Mishra',
+      'Anuv Jain',
+      'Pritam',
+      'A.R. Rahman',
+      'Diljit Dosanjh',
+      'Sidhu Moose Wala',
+      'AP Dhillon',
+      'Karan Aujla',
+      'Badshah',
+      'Yo Yo Honey Singh',
+      'Shankar Mahadevan',
+      'Jubin Nautiyal',
+      'Neha Kakkar',
+      'Sunidhi Chauhan',
+      'KK',
+      'Mohit Chauhan',
+      'King',
+      'Sachet Tandon',
+      'Parampara Tandon',
+    ],
+    'International / Hollywood Artists': [
+      'The Weeknd',
+      'Taylor Swift',
+      'Justin Bieber',
+      'Ed Sheeran',
+      'Billie Eilish',
+      'Bruno Mars',
+      'Drake',
+      'Eminem',
+      'Rihanna',
+      'Adele',
+      'Ariana Grande',
+      'Dua Lipa',
+      'Coldplay',
+      'Imagine Dragons',
+      'Linkin Park',
+      'OneRepublic',
+      'Maroon 5',
+      'Harry Styles',
+      'Travis Scott',
+      'Kendrick Lamar',
+      'Post Malone',
+      'SZA',
+      'Olivia Rodrigo',
+      'Lady Gaga',
+      'Michael Jackson',
+      'Beyoncé',
+      'Shawn Mendes',
+      'Charlie Puth',
+      'Alan Walker',
+      'David Guetta',
+    ],
+  };
+
+  List<OnboardingArtist> _fallbackOnboardingArtists({
+    String? category,
+    String? query,
+  }) {
+    final q = (query ?? '').trim().toLowerCase();
+    final results = <OnboardingArtist>[];
+    for (final entry in _fallbackArtistGroups.entries) {
+      if (category != null &&
+          category.isNotEmpty &&
+          entry.key.toLowerCase() != category.trim().toLowerCase()) {
+        continue;
+      }
+      for (final name in entry.value) {
+        if (q.isNotEmpty && !name.toLowerCase().contains(q)) continue;
+        results.add(OnboardingArtist(name: name, category: entry.key));
+      }
+    }
+    return results;
   }
 }
