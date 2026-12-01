@@ -105,20 +105,37 @@ class DiscoveryService:
         db: AsyncSession,
         query: str,
     ) -> Tuple[SearchGroupedResponse, str]:
-        cache_key = f"discovery:search:grouped:{hashlib.sha1(query.encode()).hexdigest()}"
+        cache_key = f"discovery:search:grouped:v2:{hashlib.sha1(query.encode()).hexdigest()}"
 
         async def fetch():
-            raw = await run_in_worker(self._ytm.search, query=query, limit=25)
+            import asyncio as _asyncio
+
+            raw, raw_songs = await _asyncio.gather(
+                run_in_worker(self._ytm.search, query=query, limit=25),
+                run_in_worker(self._ytm.search, query=query, filter="songs", limit=8),
+            )
             top_result = None
             songs: List[MediaItem] = []
             albums: List[MediaItem] = []
             artists: List[MediaItem] = []
             playlists: List[MediaItem] = []
 
+            # Build enriched song map from filter="songs" (always includes artists & album)
+            enriched_by_id: dict[str, MediaItem] = {}
+            enriched_songs: List[MediaItem] = []
+            for rs in raw_songs or []:
+                s_item = normalize_media_item(rs, default_type="song")
+                if s_item:
+                    enriched_by_id[s_item.id] = s_item
+                    enriched_songs.append(s_item)
+
             for idx, r in enumerate(raw):
                 item = normalize_media_item(r)
                 if not item:
                     continue
+
+                if item.type == "song" and item.id in enriched_by_id:
+                    item = enriched_by_id[item.id]
 
                 if idx == 0 or r.get("category") == "Top result":
                     if top_result is None:
@@ -132,6 +149,16 @@ class DiscoveryService:
                     artists.append(item)
                 elif item.type == "playlist" and len(playlists) < 4:
                     playlists.append(item)
+
+            # Prefer enriched filter="songs" if ungrouped had missing artists
+            if enriched_songs and (
+                not songs
+                or any(
+                    (s.subtitle or "").strip() in ("", "Unknown Artist")
+                    for s in songs
+                )
+            ):
+                songs = enriched_songs[:5]
 
             sections: List[Shelf] = []
             if songs:
