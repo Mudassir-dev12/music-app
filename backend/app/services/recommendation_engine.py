@@ -70,7 +70,7 @@ class RecommendationEngine:
 
     @staticmethod
     def _feed_cache_key(user_id: str, batch: int) -> str:
-        return f"rec:feed:{user_id}:{batch}"
+        return f"rec:feed:v2:{user_id}:{batch}"
 
     async def invalidate_user_feed_cache(self, user_id: str) -> None:
         cache = get_cache()
@@ -303,23 +303,28 @@ class RecommendationEngine:
                     )
                 )
 
-            # Your Favourite Artists (use cached metadata to avoid upstream burst)
+            # Your Favourite Artists (resolve metadata with bounded concurrency & 7-day cache)
             if fav_artists:
-                from app.services.artist_catalog import get_cached_artist_meta
+                from app.services.artist_catalog import resolve_artist_meta
+
+                sem = asyncio.Semaphore(3)
+
+                async def _resolve_artist(artist_name: str) -> Dict[str, Any]:
+                    async with sem:
+                        return await resolve_artist_meta(
+                            self._discovery, db, artist_name
+                        )
 
                 artist_metas = await asyncio.gather(
-                    *[
-                        get_cached_artist_meta(name)
-                        for name in fav_artists[:10]
-                    ]
+                    *[_resolve_artist(name) for name in fav_artists[:10]]
                 )
                 artist_cards = [
                     MediaItem(
                         type="artist",
-                        id=(meta or {}).get("browse_id") or f"search:{name}",
+                        id=meta.get("browse_id") or f"search:{name}",
                         title=name,
                         subtitle="Favourite Artist",
-                        thumbnail=(meta or {}).get("thumbnail"),
+                        thumbnail=meta.get("thumbnail"),
                     )
                     for name, meta in zip(fav_artists[:10], artist_metas)
                 ]

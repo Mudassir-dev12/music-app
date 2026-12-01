@@ -75,17 +75,21 @@ class MediaItemCard extends ConsumerWidget {
             ? CachedNetworkImage(
                 imageUrl: item.thumbnail!,
                 fit: BoxFit.cover,
-                placeholder: (_, __) => Container(color: tokens.surface2),
-                errorWidget: (_, __, ___) => Icon(
-                  isArtist ? Icons.person_rounded : Icons.music_note_rounded,
-                  size: isArtist ? 36 : 48,
-                  color: tokens.textTertiary,
+                placeholder: (_, __) => _FallbackThumb(
+                  isArtist: isArtist,
+                  title: item.title,
+                  tokens: tokens,
+                ),
+                errorWidget: (_, __, ___) => _FallbackThumb(
+                  isArtist: isArtist,
+                  title: item.title,
+                  tokens: tokens,
                 ),
               )
-            : Icon(
-                isArtist ? Icons.person_rounded : Icons.music_note_rounded,
-                size: isArtist ? 36 : 48,
-                color: tokens.textTertiary,
+            : _FallbackThumb(
+                isArtist: isArtist,
+                title: item.title,
+                tokens: tokens,
               ),
       ),
     );
@@ -128,6 +132,56 @@ class MediaItemCard extends ConsumerWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FallbackThumb extends StatelessWidget {
+  const _FallbackThumb({
+    required this.isArtist,
+    required this.title,
+    required this.tokens,
+  });
+
+  final bool isArtist;
+  final String title;
+  final MelodiaTokens tokens;
+
+  String _initials(String name) {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.length >= 2) return '${parts[0][0]}${parts[1][0]}'.toUpperCase();
+    if (name.trim().isEmpty) return '?';
+    return name.trim().substring(0, name.trim().length >= 2 ? 2 : 1).toUpperCase();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isArtist) {
+      return Icon(
+        Icons.music_note_rounded,
+        size: 48,
+        color: tokens.textTertiary,
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            tokens.surface2,
+            tokens.accent.withValues(alpha: 0.24),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        _initials(title),
+        style: MelodiaTokens.title3.copyWith(
+          color: tokens.text,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

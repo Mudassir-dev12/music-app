@@ -197,6 +197,12 @@ async def test_personalized_feed_differs_per_user_and_respects_skips(
     assert "Because You Like Atif Aslam" in titles1
     assert "Because You Like Talha Anjum" in titles2
 
+    fav_shelf = next(
+        s for s in f1.json()["shelves"] if s["key"] == "your_favourite_artists"
+    )
+    assert fav_shelf["items"][0]["thumbnail"] == "https://example.invalid/artist.jpg"
+    assert not fav_shelf["items"][0]["id"].startswith("search:")
+
     # Second call hits cache
     f1_cached = await client.get("/discover/personalized?batch=0", headers=h1)
     assert f1_cached.headers.get("X-Cache") == "HIT"
