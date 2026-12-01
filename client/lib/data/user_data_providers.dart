@@ -205,12 +205,28 @@ class PlaylistsNotifier extends AsyncNotifier<List<Playlist>> {
   }
 
   Future<void> refresh() async {
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider);
+    if (isOffline) {
+      final cached = await _loadCache();
+      if (cached != null) {
+        state = AsyncData(cached);
+        return;
+      }
+    }
+
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final api = ref.read(userApiProvider);
-      final list = await api.listPlaylists();
-      await _saveCache(list);
-      return list;
+      try {
+        final list = await api.listPlaylists();
+        await _saveCache(list);
+        return list;
+      } catch (_) {
+        final cached = await _loadCache();
+        if (cached != null) return cached;
+        rethrow;
+      }
     });
   }
 }
