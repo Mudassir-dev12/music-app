@@ -70,7 +70,7 @@ class RecommendationEngine:
 
     @staticmethod
     def _feed_cache_key(user_id: str, batch: int) -> str:
-        return f"rec:feed:v2:{user_id}:{batch}"
+        return f"rec:feed:v3:{user_id}:{batch}"
 
     async def invalidate_user_feed_cache(self, user_id: str) -> None:
         cache = get_cache()
@@ -429,7 +429,7 @@ class RecommendationEngine:
         self, db: AsyncSession
     ) -> Tuple[HomeResponse, str]:
         cache = get_cache()
-        cache_key = "rec:trending_pk:v2"
+        cache_key = "rec:trending_pk:v3"
         cached = await cache.get(cache_key)
         if isinstance(cached, dict):
             return HomeResponse(**cached), "HIT"

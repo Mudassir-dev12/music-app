@@ -165,7 +165,7 @@ ARTIST_META_TTL = 86400 * 7
 
 def _artist_cache_key(name: str) -> str:
     digest = hashlib.sha1(name.strip().lower().encode("utf-8")).hexdigest()[:16]
-    return f"onboarding:artist_meta:{digest}"
+    return f"onboarding:artist_meta:v2:{digest}"
 
 
 async def get_cached_artist_meta(name: str) -> Optional[Dict[str, Any]]:
@@ -190,17 +190,19 @@ async def resolve_artist_meta(
     }
     try:
         res, _ = await discovery_service.search_filter(
-            db, query=name, filter_type="artists", limit=1
+            db, query=name, filter_type="artists", limit=3
         )
         if res.results:
-            top = res.results[0]
+            with_thumb = next((r for r in res.results if r.thumbnail), None)
+            top = with_thumb or res.results[0]
             meta["browse_id"] = top.id
             meta["thumbnail"] = top.thumbnail
     except Exception as exc:
         logger.debug("Artist metadata lookup failed for %s: %s", name, exc)
 
-    cache = get_cache()
-    await cache.set(_artist_cache_key(name), meta, ttl=ARTIST_META_TTL)
+    if meta["thumbnail"]:
+        cache = get_cache()
+        await cache.set(_artist_cache_key(name), meta, ttl=ARTIST_META_TTL)
     return meta
 
 

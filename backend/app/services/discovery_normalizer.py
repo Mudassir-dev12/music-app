@@ -99,7 +99,7 @@ def normalize_media_item(item: dict, default_type: Optional[str] = None) -> Opti
         return None
 
     # Title
-    title = str(item.get("title") or "Unknown")
+    title = str(item.get("title") or item.get("artist") or "Unknown")
 
     # Subtitle
     subtitle = None
