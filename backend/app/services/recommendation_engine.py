@@ -429,7 +429,7 @@ class RecommendationEngine:
         self, db: AsyncSession
     ) -> Tuple[HomeResponse, str]:
         cache = get_cache()
-        cache_key = "rec:trending_pk:v1"
+        cache_key = "rec:trending_pk:v2"
         cached = await cache.get(cache_key)
         if isinstance(cached, dict):
             return HomeResponse(**cached), "HIT"
@@ -503,6 +503,48 @@ class RecommendationEngine:
                     title="International Popular Picks",
                     subtitle="Global pop and R&B",
                     items=[_track_to_media_item(t) for t in intl_tracks],
+                )
+            )
+
+        # 3. Popular Pakistani Artists (circular artist cards opening ArtistScreen)
+        from app.services.artist_catalog import resolve_artist_meta
+
+        pk_artist_names = [
+            "Atif Aslam",
+            "Talha Anjum",
+            "Hasan Raheem",
+            "Rahat Fateh Ali Khan",
+            "Kaifi Khalil",
+            "Shae Gill",
+            "Ali Zafar",
+            "Aima Baig",
+        ]
+        sem = asyncio.Semaphore(4)
+
+        async def _resolve_pk_artist(name: str) -> Dict[str, Any]:
+            async with sem:
+                return await resolve_artist_meta(self._discovery, db, name)
+
+        pk_metas = await asyncio.gather(
+            *[_resolve_pk_artist(n) for n in pk_artist_names]
+        )
+        pk_artist_items = [
+            MediaItem(
+                type="artist",
+                id=m.get("browse_id") or f"search:{n}",
+                title=n,
+                subtitle="Pakistani Artist",
+                thumbnail=m.get("thumbnail"),
+            )
+            for n, m in zip(pk_artist_names, pk_metas)
+        ]
+        if pk_artist_items:
+            shelves.append(
+                Shelf(
+                    key="popular_pakistani_artists",
+                    title="Popular Pakistani Artists",
+                    subtitle="Tap an artist to open their profile",
+                    items=pk_artist_items,
                 )
             )
 
