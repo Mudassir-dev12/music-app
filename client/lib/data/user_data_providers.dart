@@ -3,12 +3,15 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../api/errors.dart';
 import '../api/models.dart';
 import '../api/user_api.dart';
 import '../core/connectivity/connectivity_controller.dart';
 import '../downloads/offline_cache.dart';
 import '../downloads/offline_mode.dart';
+import '../player/history_outbox.dart';
 import '../session/session_controller.dart';
+import 'playlist_outbox.dart';
 
 // ---------------------------------------------------------------------------
 // 1. Liked Track IDs
@@ -44,7 +47,8 @@ class LikedIdsNotifier extends AsyncNotifier<Set<String>> {
     if (!isSignedIn) return <String>{};
 
     final isOffline = !ref.read(connectivityProvider).isOnline ||
-        ref.read(isOfflineModeProvider);
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
     if (isOffline) {
       return (await _loadCache()) ?? <String>{};
     }
@@ -134,7 +138,8 @@ class PlaylistsNotifier extends AsyncNotifier<List<Playlist>> {
     if (!isSignedIn) return <Playlist>[];
 
     final isOffline = !ref.read(connectivityProvider).isOnline ||
-        ref.read(isOfflineModeProvider);
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
     if (isOffline) {
       return (await _loadCache()) ?? <Playlist>[];
     }
@@ -152,26 +157,99 @@ class PlaylistsNotifier extends AsyncNotifier<List<Playlist>> {
   }
 
   Future<Playlist> createPlaylist(String name, {String? description}) async {
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
+
+    Future<Playlist> createLocally() async {
+      final now = DateTime.now();
+      final localId = 'local_${generateUuidV4()}';
+      final pl = Playlist(
+        id: localId,
+        name: name,
+        description: description,
+        trackCount: 0,
+        durationSeconds: 0,
+        coverThumbnails: const [],
+        createdAt: now,
+        updatedAt: now,
+      );
+      final current = state.valueOrNull ?? <Playlist>[];
+      final next = [pl, ...current];
+      state = AsyncData(next);
+      await _saveCache(next);
+
+      final detail = PlaylistDetail(
+        id: localId,
+        name: name,
+        description: description,
+        trackCount: 0,
+        durationSeconds: 0,
+        coverThumbnails: const [],
+        createdAt: now,
+        updatedAt: now,
+        tracks: const Page<PlaylistTrackItem>(items: [], nextCursor: null),
+      );
+      await ref.read(offlineCacheServiceProvider).save<Map<String, dynamic>>(
+            endpoint: 'playlist_$localId',
+            userId: _userId,
+            data: detail.toJson(),
+          );
+
+      await ref.read(playlistOutboxProvider).enqueue(
+            PlaylistOutboxOp(
+              type: 'create',
+              playlistId: localId,
+              name: name,
+              description: description,
+            ),
+          );
+      return pl;
+    }
+
+    if (isOffline) {
+      return createLocally();
+    }
+
     final api = ref.read(userApiProvider);
-    final pl = await api.createPlaylist(name, description: description);
-    final current = state.valueOrNull ?? <Playlist>[];
-    final next = [pl, ...current];
-    state = AsyncData(next);
-    await _saveCache(next);
-    return pl;
+    try {
+      final pl = await api.createPlaylist(name, description: description);
+      final current = state.valueOrNull ?? <Playlist>[];
+      final next = [pl, ...current];
+      state = AsyncData(next);
+      await _saveCache(next);
+      return pl;
+    } on NetworkError {
+      return createLocally();
+    }
   }
 
   Future<void> deletePlaylist(String id) async {
     final current = state.valueOrNull ?? <Playlist>[];
     final optimistic = current.where((p) => p.id != id).toList();
     state = AsyncData(optimistic);
+    await _saveCache(optimistic);
+
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
+    if (id.startsWith('local_') || isOffline) {
+      await ref.read(playlistOutboxProvider).enqueue(
+            PlaylistOutboxOp(type: 'delete', playlistId: id),
+          );
+      return;
+    }
 
     final api = ref.read(userApiProvider);
     try {
       await api.deletePlaylist(id);
-      await _saveCache(optimistic);
+    } on NetworkError {
+      await ref.read(playlistOutboxProvider).enqueue(
+            PlaylistOutboxOp(type: 'delete', playlistId: id),
+          );
     } catch (e, st) {
       state = AsyncData(current);
+      await _saveCache(current);
       state = AsyncError(e, st);
       rethrow;
     }
@@ -190,6 +268,22 @@ class PlaylistsNotifier extends AsyncNotifier<List<Playlist>> {
       return p;
     }).toList();
     state = AsyncData(optimistic);
+    await _saveCache(optimistic);
+
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
+    if (id.startsWith('local_') || isOffline) {
+      await ref.read(playlistOutboxProvider).enqueue(
+            PlaylistOutboxOp(
+              type: 'update',
+              playlistId: id,
+              name: name,
+              description: description,
+            ),
+          );
+      return;
+    }
 
     final api = ref.read(userApiProvider);
     try {
@@ -197,8 +291,18 @@ class PlaylistsNotifier extends AsyncNotifier<List<Playlist>> {
       final next = current.map((p) => p.id == id ? updated : p).toList();
       state = AsyncData(next);
       await _saveCache(next);
+    } on NetworkError {
+      await ref.read(playlistOutboxProvider).enqueue(
+            PlaylistOutboxOp(
+              type: 'update',
+              playlistId: id,
+              name: name,
+              description: description,
+            ),
+          );
     } catch (e, st) {
       state = AsyncData(current);
+      await _saveCache(current);
       state = AsyncError(e, st);
       rethrow;
     }
@@ -206,7 +310,8 @@ class PlaylistsNotifier extends AsyncNotifier<List<Playlist>> {
 
   Future<void> refresh() async {
     final isOffline = !ref.read(connectivityProvider).isOnline ||
-        ref.read(isOfflineModeProvider);
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
     if (isOffline) {
       final cached = await _loadCache();
       if (cached != null) {
@@ -271,10 +376,24 @@ class PlaylistDetailNotifier
   @override
   Future<PlaylistDetail> build(String arg) async {
     final isOffline = !ref.read(connectivityProvider).isOnline ||
-        ref.read(isOfflineModeProvider);
-    if (isOffline) {
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
+    if (arg.startsWith('local_') || isOffline) {
       final cached = await _loadCache();
       if (cached != null) return cached;
+      if (arg.startsWith('local_')) {
+        final now = DateTime.now();
+        return PlaylistDetail(
+          id: arg,
+          name: 'Offline Playlist',
+          trackCount: 0,
+          durationSeconds: 0,
+          coverThumbnails: const [],
+          createdAt: now,
+          updatedAt: now,
+          tracks: const Page<PlaylistTrackItem>(items: [], nextCursor: null),
+        );
+      }
     }
 
     final api = ref.read(userApiProvider);
@@ -290,18 +409,73 @@ class PlaylistDetailNotifier
   }
 
   Future<PlaylistAddResult> addTracks(List<String> videoIds) async {
+    final isOffline = !ref.read(connectivityProvider).isOnline ||
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
+
+    Future<PlaylistAddResult> addLocally() async {
+      final current = state.valueOrNull ?? await _loadCache();
+      if (current != null) {
+        final existingIds =
+            current.tracks.items.map((e) => e.track.videoId).toSet();
+        final nextItems = List<PlaylistTrackItem>.from(current.tracks.items);
+        var addedCount = 0;
+        for (final vid in videoIds) {
+          if (existingIds.contains(vid)) continue;
+          existingIds.add(vid);
+          addedCount++;
+          nextItems.add(
+            PlaylistTrackItem(
+              position: nextItems.length + 1,
+              addedAt: DateTime.now(),
+              track: Track(
+                videoId: vid,
+                title: 'Queued Track ($vid)',
+                artists: const [Artist(name: 'Syncs when online')],
+                artist: 'Syncs when online',
+                isExplicit: false,
+              ),
+            ),
+          );
+        }
+        final updated = current.copyWith(
+          trackCount: current.trackCount + addedCount,
+          tracks: Page(items: nextItems, nextCursor: current.tracks.nextCursor),
+        );
+        state = AsyncData(updated);
+        await _saveCache(updated);
+      }
+
+      await ref.read(playlistOutboxProvider).enqueue(
+            PlaylistOutboxOp(
+              type: 'add_tracks',
+              playlistId: arg,
+              videoIds: videoIds,
+            ),
+          );
+      return PlaylistAddResult(added: videoIds.length, skipped: const []);
+    }
+
+    if (arg.startsWith('local_') || isOffline) {
+      return addLocally();
+    }
+
     final api = ref.read(userApiProvider);
-    final res = await api.addTracksToPlaylist(arg, videoIds);
-    // Refresh detail and playlist list stats
-    final fetched = await api.getPlaylist(arg);
-    final covers = _computeCovers(fetched.tracks.items);
-    final updated = covers.isNotEmpty
-        ? fetched.copyWith(coverThumbnails: covers)
-        : fetched;
-    state = AsyncData(updated);
-    await _saveCache(updated);
-    ref.read(playlistsProvider.notifier).refresh();
-    return res;
+    try {
+      final res = await api.addTracksToPlaylist(arg, videoIds);
+      // Refresh detail and playlist list stats
+      final fetched = await api.getPlaylist(arg);
+      final covers = _computeCovers(fetched.tracks.items);
+      final updated = covers.isNotEmpty
+          ? fetched.copyWith(coverThumbnails: covers)
+          : fetched;
+      state = AsyncData(updated);
+      await _saveCache(updated);
+      ref.read(playlistsProvider.notifier).refresh();
+      return res;
+    } on NetworkError {
+      return addLocally();
+    }
   }
 
   Future<void> removeTrack(String videoId) async {
@@ -428,7 +602,8 @@ class RecentNotifier extends AsyncNotifier<List<Track>> {
     if (!isSignedIn) return <Track>[];
 
     final isOffline = !ref.read(connectivityProvider).isOnline ||
-        ref.read(isOfflineModeProvider);
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
     if (isOffline) {
       return (await _loadCache()) ?? <Track>[];
     }
@@ -490,7 +665,8 @@ class HistoryNotifier extends AsyncNotifier<Page<HistoryItem>> {
     if (!isSignedIn) return const Page(items: []);
 
     final isOffline = !ref.read(connectivityProvider).isOnline ||
-        ref.read(isOfflineModeProvider);
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
     if (isOffline) {
       return (await _loadCache()) ?? const Page(items: []);
     }
@@ -599,7 +775,8 @@ class LikedSongsNotifier extends AsyncNotifier<Page<LikedItem>> {
     if (!isSignedIn) return const Page(items: []);
 
     final isOffline = !ref.read(connectivityProvider).isOnline ||
-        ref.read(isOfflineModeProvider);
+        ref.read(isOfflineModeProvider) ||
+        ref.read(sessionProvider).isOfflineSession;
     if (isOffline) {
       return (await _loadCache()) ?? const Page(items: []);
     }

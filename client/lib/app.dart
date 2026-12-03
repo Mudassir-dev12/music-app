@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'core/brand.dart';
 import 'core/config.dart' as config;
 import 'core/connectivity/connectivity_controller.dart';
+import 'data/playlist_outbox.dart';
 import 'data/preferences_providers.dart';
 import 'player/history_outbox.dart';
 import 'player/persistence.dart';
@@ -294,6 +295,7 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
     final router = ref.watch(routerProvider);
     final session = ref.watch(sessionProvider);
     ref.watch(historyOutboxProvider);
+    ref.watch(playlistOutboxProvider);
 
     // 1. Release mode configuration guard
     if (!config.isReleaseConfigured) {

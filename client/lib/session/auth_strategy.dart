@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../api/auth_api.dart';
 import '../api/errors.dart';
+import '../core/connectivity/connectivity_controller.dart';
 import 'session_controller.dart';
 import 'token_store.dart';
 
@@ -50,6 +51,11 @@ class InteractiveAuthStrategy implements AuthStrategy {
       } on UnauthorizedError {
         await store.clearRefreshToken();
         session.setSignedOut(notice: 'Please sign in again.');
+        return;
+      } catch (e) {
+        // Offline / server unreachable: open app directly with cached user data
+        ref.read(connectivityProvider.notifier).reportFailure(error: e);
+        await session.continueOffline();
         return;
       }
     }

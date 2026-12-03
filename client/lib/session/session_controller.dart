@@ -1,6 +1,9 @@
 /// Session state management via Riverpod.
 library;
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -8,6 +11,7 @@ import '../api/api_client.dart';
 import '../api/auth_api.dart';
 import '../api/errors.dart';
 import '../api/models.dart';
+import '../core/connectivity/connectivity_controller.dart';
 import 'auth_strategy.dart';
 import 'token_store.dart';
 
@@ -36,6 +40,7 @@ class SessionState {
   final String? authNotice;
 
   bool get isSignedIn => user != null && accessToken != null;
+  bool get isOfflineSession => accessToken == 'offline_access_token';
 
   SessionState copyWith({
     UserOut? user,
@@ -86,8 +91,14 @@ final isSignedInProvider = Provider<bool>((ref) {
 
 /// Riverpod [Notifier] that manages the authenticated session lifecycle.
 class SessionController extends Notifier<SessionState> {
+  bool _disposed = false;
+
   @override
   SessionState build() {
+    _disposed = false;
+    ref.onDispose(() {
+      _disposed = true;
+    });
     Future.microtask(() => _initSession());
     return const SessionState(isLoading: true);
   }
@@ -100,23 +111,86 @@ class SessionController extends Notifier<SessionState> {
   // Session initialization
   // ---------------------------------------------------------------------------
 
+  static const _kCachedUserKey = 'last_signed_in_user_v1';
+
+  Future<void> _saveCachedUser(UserOut user) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kCachedUserKey,
+        jsonEncode({
+          'id': user.id,
+          'email': user.email,
+          'display_name': user.displayName,
+          'created_at': user.createdAt.toIso8601String(),
+        }),
+      );
+    } catch (_) {}
+  }
+
+  Future<UserOut?> _loadCachedUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_kCachedUserKey);
+      if (raw != null && raw.isNotEmpty) {
+        return UserOut.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> _clearCachedUser() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_kCachedUserKey);
+    } catch (_) {}
+  }
+
   Future<void> _initSession() async {
+    if (_disposed) return;
+    ref.listen<ConnectivityState>(connectivityProvider, (prev, next) {
+      if (_disposed) return;
+      if (next.isOnline && (prev == null || !prev.isOnline)) {
+        if (state.isOfflineSession) {
+          tryReconnectSession();
+        }
+      }
+    });
+
     try {
       await _client.loadCustomBaseUrl();
+      if (_disposed) return;
       final strategy = ref.read(authStrategyProvider);
       await strategy.ensureSignedIn();
-    } catch (e) {
-      state = SessionState(
-        isLoading: false,
-        isConnecting: true,
-        error: e.toString(),
-      );
+    } catch (_) {
+      if (_disposed) return;
+      await continueOffline();
+    }
+  }
+
+  /// Silently upgrades an offline cached session to a real online session
+  /// when network connectivity returns.
+  Future<void> tryReconnectSession() async {
+    if (_disposed || !state.isOfflineSession) return;
+    final stored = await _store.loadRefreshToken();
+    if (stored == null) return;
+    try {
+      final pair = await _auth.refresh(stored);
+      await _store.saveRefreshToken(pair.refreshToken);
+      setAuthenticatedSession(pair.user, pair.accessToken);
+    } on UnauthorizedError {
+      await _store.clearRefreshToken();
+      await _clearCachedUser();
+      setSignedOut(notice: 'Please sign in again.');
+    } catch (_) {
+      // Still offline; keep offline cached session
     }
   }
 
   /// Transitions to an unauthenticated state so the router shows sign-in UI.
   void setSignedOut({String? notice}) {
     _client.clearAccessToken();
+    _clearCachedUser();
     state = SessionState(isLoading: false, authNotice: notice);
   }
 
@@ -130,6 +204,7 @@ class SessionController extends Notifier<SessionState> {
   /// Sets an active authenticated session with user profile and access token.
   void setAuthenticatedSession(UserOut user, String accessToken) {
     _wireApiClient(accessToken);
+    _saveCachedUser(user);
     state = SessionState(
       user: user,
       accessToken: accessToken,
@@ -148,18 +223,25 @@ class SessionController extends Notifier<SessionState> {
     );
   }
 
-  /// Continues into the application with an offline guest session when the
-  /// server cannot be reached, allowing access to cached data and UI shell.
-  void continueOffline() {
+  /// Continues into the application with an offline session when the server
+  /// cannot be reached, preserving the last signed-in user ID so cached
+  /// playlists, likes, and history remain accessible.
+  Future<void> continueOffline() async {
+    if (_disposed) return;
+    final cachedUser = await _loadCachedUser();
+    if (_disposed) return;
+    _wireApiClient('offline_access_token');
     state = SessionState(
-      user: UserOut(
-        id: 'offline_user',
-        email: 'offline@melodia.local',
-        displayName: 'Guest (Offline)',
-        createdAt: DateTime.now(),
-      ),
+      user: cachedUser ??
+          UserOut(
+            id: 'offline_user',
+            email: 'offline@melodia.local',
+            displayName: 'Guest (Offline)',
+            createdAt: DateTime.now(),
+          ),
       accessToken: 'offline_access_token',
       isLoading: false,
+      isConnecting: false,
     );
   }
 
@@ -234,6 +316,7 @@ class SessionController extends Notifier<SessionState> {
     await _store.clearRefreshToken();
     _client.clearAccessToken();
     state = const SessionState(isLoading: false);
+    unawaited(_clearCachedUser());
   }
 
   /// Signs the user out of all devices and clears local credentials.
@@ -244,6 +327,7 @@ class SessionController extends Notifier<SessionState> {
       await _store.clearRefreshToken();
       _client.clearAccessToken();
       state = const SessionState(isLoading: false);
+      unawaited(_clearCachedUser());
     }
   }
 
@@ -251,6 +335,7 @@ class SessionController extends Notifier<SessionState> {
   Future<UserOut> updateDisplayName(String? displayName) async {
     final updated = await _auth.updateProfile(displayName: displayName);
     state = state.copyWith(user: updated);
+    unawaited(_saveCachedUser(updated));
     return updated;
   }
 
@@ -299,6 +384,7 @@ class SessionController extends Notifier<SessionState> {
 
     _client.onSessionExpired = () async {
       await _store.clearRefreshToken();
+      await _clearCachedUser();
       _client.clearAccessToken();
       state = const SessionState(
         isLoading: false,
