@@ -46,6 +46,7 @@ class PlayerController extends Notifier<PlayerStateData> {
   PrefetchCoordinator get _prefetchCoordinator => ref.read(prefetchCoordinatorProvider);
 
   int _loadGeneration = 0;
+  bool _isLoadingSource = false;
   Timer? _loadingTimer;
   DateTime? _tapStartTime;
 
@@ -121,7 +122,10 @@ class PlayerController extends Notifier<PlayerStateData> {
       } else if (state.queue.currentTrack != null) {
         if (ps.playing && state.status != PlayerStatus.playing) {
           state = state.copyWith(status: PlayerStatus.playing);
-        } else if (!ps.playing && state.status == PlayerStatus.playing) {
+        } else if (!ps.playing &&
+            !_isLoadingSource &&
+            ps.processingState.name == 'ready' &&
+            state.status == PlayerStatus.playing) {
           state = state.copyWith(status: PlayerStatus.paused);
         }
       }
@@ -296,6 +300,7 @@ class PlayerController extends Notifier<PlayerStateData> {
     }
 
     final gen = ++_loadGeneration;
+    _isLoadingSource = true;
     _loadingTimer?.cancel();
     _tapStartTime = DateTime.now();
 
@@ -431,6 +436,10 @@ class PlayerController extends Notifier<PlayerStateData> {
         _failurePosition = resumeAt ?? state.position;
       }
       await _handlePlaybackError(current, resumeAt ?? state.position);
+    } finally {
+      if (_loadGeneration == gen) {
+        _isLoadingSource = false;
+      }
     }
   }
 
