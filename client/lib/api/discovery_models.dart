@@ -121,6 +121,13 @@ class Shelf {
             const [],
         seeAllParams: json['see_all_params'] as String?,
       );
+
+  Map<String, dynamic> toJson() => {
+        'title': title,
+        if (subtitle != null) 'subtitle': subtitle,
+        'items': items.map((e) => e.toJson()).toList(),
+        if (seeAllParams != null) 'see_all_params': seeAllParams,
+      };
 }
 
 class SearchGrouped {

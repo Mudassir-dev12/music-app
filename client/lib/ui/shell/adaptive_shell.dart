@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../player/player_controller.dart';
 import '../../theme/tokens.dart';
-import '../widgets/connection_status_banner.dart';
 import 'mini_player.dart';
 import 'phone_tab_bar.dart';
 import 'player_bar.dart';
@@ -55,7 +54,6 @@ class AdaptiveShell extends ConsumerWidget {
             backgroundColor: tokens.background,
             body: Column(
               children: [
-                const ConnectionStatusBanner(),
                 Expanded(
                   child: Row(
                     children: [
@@ -85,7 +83,6 @@ class AdaptiveShell extends ConsumerWidget {
           backgroundColor: tokens.background,
           body: Column(
             children: [
-              const ConnectionStatusBanner(),
               Expanded(child: child),
               const MiniPlayer(),
               PhoneTabBar(

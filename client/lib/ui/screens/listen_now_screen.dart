@@ -25,11 +25,36 @@ final recentlyPlayedFallbackProvider =
   return persistence.getRecentlyPlayed();
 });
 
-class ListenNowScreen extends ConsumerWidget {
+class ListenNowScreen extends ConsumerStatefulWidget {
   const ListenNowScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ListenNowScreen> createState() => _ListenNowScreenState();
+}
+
+class _ListenNowScreenState extends ConsumerState<ListenNowScreen>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      refreshFeedsIfStale(ref);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
     final batch0Async = ref.watch(personalizedBatch0Provider);
     final batch1Async = ref.watch(personalizedBatch1Provider);
