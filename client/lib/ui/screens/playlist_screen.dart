@@ -354,23 +354,38 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
 
   void _handleSwipeRemove(Track track, int index) {
     final tokens = Theme.of(context).extension<MelodiaTokens>()!;
+    final messenger = ScaffoldMessenger.of(context);
     final vid = track.videoId;
 
+    _pendingTimers[vid]?.cancel();
     setState(() {
       _pendingRemovals.add(vid);
     });
 
-    // 5-second undo toast
+    messenger.clearSnackBars();
+
+    late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason>
+        snackController;
+
+    // 5-second undo toast — explicitly close the controller so it never gets
+    // stuck when Android accessibility services disable SnackBar auto-hide.
     final timer = Timer(const Duration(seconds: 5), () {
+      try {
+        snackController.close();
+      } catch (_) {}
       if (_pendingRemovals.contains(vid)) {
         _pendingRemovals.remove(vid);
         _pendingTimers.remove(vid);
-        ref.read(playlistDetailProvider(widget.playlistId).notifier).removeTrack(vid);
+        if (mounted) {
+          ref
+              .read(playlistDetailProvider(widget.playlistId).notifier)
+              .removeTrack(vid);
+        }
       }
     });
     _pendingTimers[vid] = timer;
 
-    ScaffoldMessenger.of(context).showSnackBar(
+    snackController = messenger.showSnackBar(
       SnackBar(
         content: Text(
           'Removed "${track.title}"',
@@ -384,9 +399,14 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
           onPressed: () {
             _pendingTimers[vid]?.cancel();
             _pendingTimers.remove(vid);
-            setState(() {
-              _pendingRemovals.remove(vid);
-            });
+            try {
+              snackController.close();
+            } catch (_) {}
+            if (mounted) {
+              setState(() {
+                _pendingRemovals.remove(vid);
+              });
+            }
           },
         ),
       ),
