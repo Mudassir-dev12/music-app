@@ -82,3 +82,7 @@ Thumbs.db
 .idea/
 *.iml
 .vscode/settings.json
+
+# React Web
+web/node_modules/
+web/dist/
