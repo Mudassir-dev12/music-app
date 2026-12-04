@@ -158,8 +158,28 @@ class SessionController extends Notifier<SessionState> {
     });
 
     try {
-      await _client.loadCustomBaseUrl();
+      final results = await Future.wait<dynamic>([
+        _client.loadCustomBaseUrl(),
+        _loadCachedUser(),
+        _store.loadRefreshToken(),
+      ]);
       if (_disposed) return;
+
+      final cachedUser = results[1] as UserOut?;
+      final storedRefresh = results[2] as String?;
+
+      if (cachedUser != null && storedRefresh != null) {
+        _wireApiClient('offline_access_token');
+        state = SessionState(
+          user: cachedUser,
+          accessToken: 'offline_access_token',
+          isLoading: false,
+          isConnecting: false,
+        );
+        unawaited(tryReconnectSession());
+        return;
+      }
+
       final strategy = ref.read(authStrategyProvider);
       await strategy.ensureSignedIn();
     } catch (_) {

@@ -126,7 +126,6 @@ void main() {
         tokenStoreProvider.overrideWithValue(_MemTokenStore()),
       ],
     );
-    addTearDown(container.dispose);
 
     container.read(connectivityProvider.notifier).reportFailure(
           error: 'SocketException: Connection refused',
