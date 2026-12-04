@@ -89,6 +89,13 @@ final isSignedInProvider = Provider<bool>((ref) {
 // Controller
 // ---------------------------------------------------------------------------
 
+/// Optional preloaded startup session from `main.dart` so signed-in users
+/// skip the Flutter loading screen on frame 1.
+final preloadedStartupSessionProvider =
+    Provider<({UserOut? user, String? refreshToken})>((ref) {
+  return (user: null, refreshToken: null);
+});
+
 /// Riverpod [Notifier] that manages the authenticated session lifecycle.
 class SessionController extends Notifier<SessionState> {
   bool _disposed = false;
@@ -99,6 +106,30 @@ class SessionController extends Notifier<SessionState> {
     ref.onDispose(() {
       _disposed = true;
     });
+    final preloaded = ref.read(preloadedStartupSessionProvider);
+    if (preloaded.user != null && preloaded.refreshToken != null) {
+      Future.microtask(() async {
+        if (_disposed) return;
+        ref.listen<ConnectivityState>(connectivityProvider, (prev, next) {
+          if (_disposed) return;
+          if (next.isOnline && (prev == null || !prev.isOnline)) {
+            if (state.isOfflineSession) {
+              tryReconnectSession();
+            }
+          }
+        });
+        _wireApiClient('offline_access_token');
+        await _client.loadCustomBaseUrl();
+        if (_disposed) return;
+        await tryReconnectSession();
+      });
+      return SessionState(
+        user: preloaded.user,
+        accessToken: 'offline_access_token',
+        isLoading: false,
+        isConnecting: false,
+      );
+    }
     Future.microtask(() => _initSession());
     return const SessionState(isLoading: true);
   }
@@ -111,13 +142,13 @@ class SessionController extends Notifier<SessionState> {
   // Session initialization
   // ---------------------------------------------------------------------------
 
-  static const _kCachedUserKey = 'last_signed_in_user_v1';
+  static const kCachedUserKey = 'last_signed_in_user_v1';
 
   Future<void> _saveCachedUser(UserOut user) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
-        _kCachedUserKey,
+        kCachedUserKey,
         jsonEncode({
           'id': user.id,
           'email': user.email,
@@ -131,7 +162,7 @@ class SessionController extends Notifier<SessionState> {
   Future<UserOut?> _loadCachedUser() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_kCachedUserKey);
+      final raw = prefs.getString(kCachedUserKey);
       if (raw != null && raw.isNotEmpty) {
         return UserOut.fromJson(jsonDecode(raw) as Map<String, dynamic>);
       }
@@ -142,7 +173,7 @@ class SessionController extends Notifier<SessionState> {
   Future<void> _clearCachedUser() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_kCachedUserKey);
+      await prefs.remove(kCachedUserKey);
     } catch (_) {}
   }
 
