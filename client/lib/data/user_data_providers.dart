@@ -413,7 +413,8 @@ class PlaylistDetailNotifier
 
   String get _clipsKey => 'playlist_clips_v1_${_userId}_$arg';
 
-  Future<Map<String, ({int? start, int? end})>> _loadClips() async {
+  Future<Map<String, ({int? start, int? end, List<TrackCutRange> cuts})>>
+      _loadClips() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_clipsKey);
@@ -421,7 +422,14 @@ class PlaylistDetailNotifier
       final decoded = jsonDecode(raw) as Map<String, dynamic>;
       return decoded.map((vid, val) {
         final m = val as Map<String, dynamic>;
-        return MapEntry(vid, (start: m['start'] as int?, end: m['end'] as int?));
+        final cuts = (m['cuts'] as List<dynamic>?)
+                ?.map((e) => TrackCutRange.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const <TrackCutRange>[];
+        return MapEntry(
+          vid,
+          (start: m['start'] as int?, end: m['end'] as int?, cuts: cuts),
+        );
       });
     } catch (_) {
       return {};
@@ -434,7 +442,11 @@ class PlaylistDetailNotifier
     final items = detail.tracks.items.map((item) {
       final c = clips[item.track.videoId];
       if (c == null) return item;
-      return item.copyWith(clipStartSeconds: c.start, clipEndSeconds: c.end);
+      return item.copyWith(
+        clipStartSeconds: c.start,
+        clipEndSeconds: c.end,
+        cutRanges: c.cuts,
+      );
     }).toList();
     return PlaylistDetail(
       id: detail.id,
@@ -452,25 +464,35 @@ class PlaylistDetailNotifier
     );
   }
 
-  /// Saves or clears a custom start/end trim range for [videoId] in this playlist only.
+  /// Saves or clears a custom start/end trim and mid-song cut ranges for [videoId] in this playlist only.
   Future<void> setTrackClip(
     String videoId, {
     int? startSeconds,
     int? endSeconds,
+    List<TrackCutRange> cutRanges = const [],
   }) async {
-    final clear = startSeconds == null && endSeconds == null;
+    final clear =
+        startSeconds == null && endSeconds == null && cutRanges.isEmpty;
     try {
       final prefs = await SharedPreferences.getInstance();
       final clips = await _loadClips();
       if (clear) {
         clips.remove(videoId);
       } else {
-        clips[videoId] = (start: startSeconds, end: endSeconds);
+        clips[videoId] =
+            (start: startSeconds, end: endSeconds, cuts: cutRanges);
       }
       await prefs.setString(
         _clipsKey,
         jsonEncode(
-          clips.map((k, v) => MapEntry(k, {'start': v.start, 'end': v.end})),
+          clips.map(
+            (k, v) => MapEntry(k, {
+              'start': v.start,
+              'end': v.end,
+              if (v.cuts.isNotEmpty)
+                'cuts': v.cuts.map((c) => c.toJson()).toList(),
+            }),
+          ),
         ),
       );
     } catch (_) {}
@@ -484,6 +506,7 @@ class PlaylistDetailNotifier
           : item.copyWith(
               clipStartSeconds: startSeconds,
               clipEndSeconds: endSeconds,
+              cutRanges: cutRanges,
             );
     }).toList();
 

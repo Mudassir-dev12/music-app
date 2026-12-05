@@ -47,6 +47,7 @@ class PlayerController extends Notifier<PlayerStateData> {
 
   int _loadGeneration = 0;
   int _clipEndedGen = -1;
+  int _lastCutSeekTarget = -1;
   bool _isLoadingSource = false;
   Timer? _loadingTimer;
   DateTime? _tapStartTime;
@@ -109,6 +110,18 @@ class PlayerController extends Notifier<PlayerStateData> {
         _persistence.saveStateDebounced(state);
 
         final activeTrack = state.queue.currentTrack;
+        if (activeTrack != null && state.status == PlayerStatus.playing) {
+          final sec = pos.inSeconds;
+          for (final cut in activeTrack.cutRanges) {
+            if (sec >= cut.startSeconds &&
+                sec < cut.endSeconds &&
+                _lastCutSeekTarget != cut.endSeconds) {
+              _lastCutSeekTarget = cut.endSeconds;
+              seekTo(Duration(seconds: cut.endSeconds));
+              break;
+            }
+          }
+        }
         final clipEnd = activeTrack?.clipEndSeconds;
         if (clipEnd != null &&
             pos.inSeconds >= clipEnd &&

@@ -21,6 +21,26 @@ class Artist {
 }
 
 /// A music track returned by the API.
+class TrackCutRange {
+  const TrackCutRange({
+    required this.startSeconds,
+    required this.endSeconds,
+  });
+
+  final int startSeconds;
+  final int endSeconds;
+
+  Map<String, dynamic> toJson() => {
+        'start_seconds': startSeconds,
+        'end_seconds': endSeconds,
+      };
+
+  factory TrackCutRange.fromJson(Map<String, dynamic> json) => TrackCutRange(
+        startSeconds: json['start_seconds'] as int,
+        endSeconds: json['end_seconds'] as int,
+      );
+}
+
 class Track {
   const Track({
     required this.videoId,
@@ -35,6 +55,7 @@ class Track {
     this.trackNumber,
     this.clipStartSeconds,
     this.clipEndSeconds,
+    this.cutRanges = const [],
   });
 
   final String videoId;
@@ -49,10 +70,12 @@ class Track {
   final int? trackNumber;
   final int? clipStartSeconds;
   final int? clipEndSeconds;
+  final List<TrackCutRange> cutRanges;
 
   Track copyWith({
     int? clipStartSeconds,
     int? clipEndSeconds,
+    List<TrackCutRange>? cutRanges,
     bool clearClip = false,
   }) {
     return Track(
@@ -70,6 +93,7 @@ class Track {
           clearClip ? null : (clipStartSeconds ?? this.clipStartSeconds),
       clipEndSeconds:
           clearClip ? null : (clipEndSeconds ?? this.clipEndSeconds),
+      cutRanges: clearClip ? const [] : (cutRanges ?? this.cutRanges),
     );
   }
 
@@ -89,6 +113,10 @@ class Track {
         trackNumber: json['track_number'] as int?,
         clipStartSeconds: json['clip_start_seconds'] as int?,
         clipEndSeconds: json['clip_end_seconds'] as int?,
+        cutRanges: (json['cut_ranges'] as List<dynamic>?)
+                ?.map((e) => TrackCutRange.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const [],
       );
 
   Map<String, dynamic> toJson() => {
@@ -104,6 +132,8 @@ class Track {
         if (trackNumber != null) 'track_number': trackNumber,
         if (clipStartSeconds != null) 'clip_start_seconds': clipStartSeconds,
         if (clipEndSeconds != null) 'clip_end_seconds': clipEndSeconds,
+        if (cutRanges.isNotEmpty)
+          'cut_ranges': cutRanges.map((c) => c.toJson()).toList(),
       };
 }
 
@@ -379,6 +409,7 @@ class PlaylistTrackItem {
     required this.track,
     this.clipStartSeconds,
     this.clipEndSeconds,
+    this.cutRanges = const [],
   });
 
   final int position;
@@ -386,19 +417,25 @@ class PlaylistTrackItem {
   final Track track;
   final int? clipStartSeconds;
   final int? clipEndSeconds;
+  final List<TrackCutRange> cutRanges;
 
-  bool get hasClip => clipStartSeconds != null || clipEndSeconds != null;
+  bool get hasClip =>
+      clipStartSeconds != null ||
+      clipEndSeconds != null ||
+      cutRanges.isNotEmpty;
 
-  Track get playableTrack => (clipStartSeconds != null || clipEndSeconds != null)
+  Track get playableTrack => hasClip
       ? track.copyWith(
           clipStartSeconds: clipStartSeconds,
           clipEndSeconds: clipEndSeconds,
+          cutRanges: cutRanges,
         )
       : track;
 
   PlaylistTrackItem copyWith({
     int? clipStartSeconds,
     int? clipEndSeconds,
+    List<TrackCutRange>? cutRanges,
     bool clearClip = false,
   }) {
     return PlaylistTrackItem(
@@ -409,6 +446,7 @@ class PlaylistTrackItem {
           clearClip ? null : (clipStartSeconds ?? this.clipStartSeconds),
       clipEndSeconds:
           clearClip ? null : (clipEndSeconds ?? this.clipEndSeconds),
+      cutRanges: clearClip ? const [] : (cutRanges ?? this.cutRanges),
     );
   }
 
@@ -418,6 +456,8 @@ class PlaylistTrackItem {
         'track': track.toJson(),
         if (clipStartSeconds != null) 'clip_start_seconds': clipStartSeconds,
         if (clipEndSeconds != null) 'clip_end_seconds': clipEndSeconds,
+        if (cutRanges.isNotEmpty)
+          'cut_ranges': cutRanges.map((c) => c.toJson()).toList(),
       };
 
   factory PlaylistTrackItem.fromJson(Map<String, dynamic> json) =>
@@ -427,6 +467,10 @@ class PlaylistTrackItem {
         track: Track.fromJson(json['track'] as Map<String, dynamic>),
         clipStartSeconds: json['clip_start_seconds'] as int?,
         clipEndSeconds: json['clip_end_seconds'] as int?,
+        cutRanges: (json['cut_ranges'] as List<dynamic>?)
+                ?.map((e) => TrackCutRange.fromJson(e as Map<String, dynamic>))
+                .toList() ??
+            const [],
       );
 }
 

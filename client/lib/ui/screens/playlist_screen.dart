@@ -1007,7 +1007,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                   ),
                   builder: (_) => TrackTrimSheet(
                     item: it,
-                    onSave: (startSec, endSec) {
+                    onSave: (startSec, endSec, cutRanges) {
                       return ref
                           .read(
                             playlistDetailProvider(widget.playlistId).notifier,
@@ -1016,6 +1016,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                             trk.videoId,
                             startSeconds: startSec,
                             endSeconds: endSec,
+                            cutRanges: cutRanges,
                           );
                     },
                   ),
@@ -1097,7 +1098,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                       ),
                       builder: (_) => TrackTrimSheet(
                         item: it,
-                        onSave: (startSec, endSec) {
+                        onSave: (startSec, endSec, cutRanges) {
                           return ref
                               .read(
                                 playlistDetailProvider(widget.playlistId)
@@ -1107,6 +1108,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                                 trk.videoId,
                                 startSeconds: startSec,
                                 endSeconds: endSec,
+                                cutRanges: cutRanges,
                               );
                         },
                       ),
