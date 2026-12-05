@@ -22,6 +22,8 @@ class ScreenScaffold extends StatelessWidget {
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
+          // ignore: deprecated_member_use
+          cacheExtent: 1500,
           slivers: [
             SliverAppBar(
               backgroundColor: tokens.background,

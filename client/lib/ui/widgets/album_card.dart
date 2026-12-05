@@ -1,6 +1,6 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../theme/tokens.dart';
+import 'app_network_image.dart';
 
 class AlbumCard extends StatelessWidget {
   const AlbumCard({
@@ -42,11 +42,13 @@ class AlbumCard extends StatelessWidget {
                     boxShadow: tokens.cardShadows,
                   ),
                   child: imageUrl != null && imageUrl!.isNotEmpty
-                      ? CachedNetworkImage(
+                      ? AppNetworkImage(
                           imageUrl: imageUrl!,
+                          cacheWidth: (width * 2).round(),
+                          cacheHeight: (width * 2).round(),
                           fit: BoxFit.cover,
-                          placeholder: (_, __) => Container(color: tokens.surface2),
-                          errorWidget: (_, __, ___) => Icon(
+                          placeholder: (_) => Container(color: tokens.surface2),
+                          errorWidget: (_) => Icon(
                             Icons.music_note_rounded,
                             size: 48,
                             color: tokens.textTertiary,

@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +6,7 @@ import '../../api/discovery_models.dart';
 import '../../api/preferences_api.dart';
 import '../../player/player_controller.dart';
 import '../../theme/tokens.dart';
+import 'app_network_image.dart';
 
 class MediaItemCard extends ConsumerWidget {
   const MediaItemCard({
@@ -72,15 +72,17 @@ class MediaItemCard extends ConsumerWidget {
             ? BorderRadius.circular(imageSize / 2)
             : BorderRadius.circular(MelodiaTokens.radiusCard),
         child: item.thumbnail != null && item.thumbnail!.isNotEmpty
-            ? CachedNetworkImage(
+            ? AppNetworkImage(
                 imageUrl: item.thumbnail!,
+                cacheWidth: (imageSize * 2).round(),
+                cacheHeight: (imageSize * 2).round(),
                 fit: BoxFit.cover,
-                placeholder: (_, __) => _FallbackThumb(
+                placeholder: (_) => _FallbackThumb(
                   isArtist: isArtist,
                   title: item.title,
                   tokens: tokens,
                 ),
-                errorWidget: (_, __, ___) => _FallbackThumb(
+                errorWidget: (_) => _FallbackThumb(
                   isArtist: isArtist,
                   title: item.title,
                   tokens: tokens,

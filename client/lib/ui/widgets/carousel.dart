@@ -19,6 +19,8 @@ class AlbumCarousel extends StatelessWidget {
       height: height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        // ignore: deprecated_member_use
+        cacheExtent: 600,
         padding: const EdgeInsets.symmetric(
           horizontal: MelodiaTokens.spacingLg,
         ),
