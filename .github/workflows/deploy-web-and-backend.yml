@@ -1,4 +1,4 @@
-name: Deploy Melodia Web & Backend
+name: Build Melodia Web
 
 on:
   push:
@@ -6,7 +6,7 @@ on:
       - main
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,17 +22,3 @@ jobs:
         run: |
           flutter pub get
           flutter build web --release --dart-define=API_URL=https://music.muhammadrehan-dev.me
-
-      - name: Deploy Web & Backend to VPS
-        env:
-          SSH_PRIVATE_KEY: ${{ secrets.VPS_SSH_KEY }}
-          VPS_HOST: ${{ secrets.VPS_HOST }}
-          VPS_USER: ${{ secrets.VPS_USER }}
-        run: |
-          mkdir -p ~/.ssh
-          echo "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy
-          chmod 600 ~/.ssh/id_deploy
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
-
-          rsync -avz --delete --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r -e "ssh -i ~/.ssh/id_deploy" client/build/web/ "${VPS_USER}@${VPS_HOST}:/var/www/music/"
-          ssh -i ~/.ssh/id_deploy "${VPS_USER}@${VPS_HOST}" "bash /var/www/music-app/deploy/deploy.sh --apply"
