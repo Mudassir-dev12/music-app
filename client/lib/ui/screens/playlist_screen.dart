@@ -13,6 +13,7 @@ import '../../theme/tokens.dart';
 import '../widgets/collection_download_button.dart';
 import '../widgets/mosaic_cover.dart';
 import '../widgets/track_row.dart';
+import '../widgets/track_trim_sheet.dart';
 
 class PlaylistScreen extends ConsumerStatefulWidget {
   const PlaylistScreen({
@@ -600,7 +601,7 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               else
                 _buildNormalTrackList(
                   filteredItems,
-                  visibleItems.map((e) => e.track).toList(),
+                  visibleItems.map((e) => e.playableTrack).toList(),
                   'playlist:${widget.playlistId}',
                   tokens,
                 ),
@@ -1049,9 +1050,49 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
               overflow: TextOverflow.ellipsis,
               style: MelodiaTokens.footnote.copyWith(color: tokens.textSecondary),
             ),
-            trailing: ReorderableDragStartListener(
-              index: index,
-              child: Icon(Icons.drag_handle_rounded, color: tokens.textTertiary),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Trim song in playlist',
+                  icon: Icon(
+                    Icons.content_cut_rounded,
+                    color: it.hasClip ? tokens.accent : tokens.textSecondary,
+                  ),
+                  onPressed: () {
+                    showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: tokens.surface,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(20),
+                        ),
+                      ),
+                      builder: (_) => TrackTrimSheet(
+                        item: it,
+                        onSave: (startSec, endSec) {
+                          return ref
+                              .read(
+                                playlistDetailProvider(widget.playlistId)
+                                    .notifier,
+                              )
+                              .setTrackClip(
+                                trk.videoId,
+                                startSeconds: startSec,
+                                endSeconds: endSec,
+                              );
+                        },
+                      ),
+                    );
+                  },
+                ),
+                ReorderableDragStartListener(
+                  index: index,
+                  child: Icon(Icons.drag_handle_rounded,
+                      color: tokens.textTertiary),
+                ),
+              ],
             ),
           );
         },

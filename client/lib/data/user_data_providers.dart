@@ -1,7 +1,9 @@
 /// Riverpod state providers for Phase 3 user data with optimistic mutations.
 library;
 
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/errors.dart';
 import '../api/models.dart';
@@ -380,7 +382,7 @@ class PlaylistDetailNotifier
         ref.read(sessionProvider).isOfflineSession;
     if (arg.startsWith('local_') || isOffline) {
       final cached = await _loadCache();
-      if (cached != null) return cached;
+      if (cached != null) return _mergeClips(cached);
       if (arg.startsWith('local_')) {
         final now = DateTime.now();
         return PlaylistDetail(
@@ -399,13 +401,108 @@ class PlaylistDetailNotifier
     final api = ref.read(userApiProvider);
     try {
       final detail = await api.getPlaylist(arg);
-      await _saveCache(detail);
-      return detail;
+      final merged = await _mergeClips(detail);
+      await _saveCache(merged);
+      return merged;
     } catch (_) {
       final cached = await _loadCache();
-      if (cached != null) return cached;
+      if (cached != null) return _mergeClips(cached);
       rethrow;
     }
+  }
+
+  String get _clipsKey => 'playlist_clips_v1_${_userId}_$arg';
+
+  Future<Map<String, ({int? start, int? end})>> _loadClips() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_clipsKey);
+      if (raw == null || raw.isEmpty) return {};
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((vid, val) {
+        final m = val as Map<String, dynamic>;
+        return MapEntry(vid, (start: m['start'] as int?, end: m['end'] as int?));
+      });
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<PlaylistDetail> _mergeClips(PlaylistDetail detail) async {
+    final clips = await _loadClips();
+    if (clips.isEmpty) return detail;
+    final items = detail.tracks.items.map((item) {
+      final c = clips[item.track.videoId];
+      if (c == null) return item;
+      return item.copyWith(clipStartSeconds: c.start, clipEndSeconds: c.end);
+    }).toList();
+    return PlaylistDetail(
+      id: detail.id,
+      name: detail.name,
+      description: detail.description,
+      trackCount: detail.trackCount,
+      durationSeconds: detail.durationSeconds,
+      coverThumbnails: detail.coverThumbnails,
+      createdAt: detail.createdAt,
+      updatedAt: detail.updatedAt,
+      tracks: Page<PlaylistTrackItem>(
+        items: items,
+        nextCursor: detail.tracks.nextCursor,
+      ),
+    );
+  }
+
+  /// Saves or clears a custom start/end trim range for [videoId] in this playlist only.
+  Future<void> setTrackClip(
+    String videoId, {
+    int? startSeconds,
+    int? endSeconds,
+  }) async {
+    final clear = startSeconds == null && endSeconds == null;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final clips = await _loadClips();
+      if (clear) {
+        clips.remove(videoId);
+      } else {
+        clips[videoId] = (start: startSeconds, end: endSeconds);
+      }
+      await prefs.setString(
+        _clipsKey,
+        jsonEncode(
+          clips.map((k, v) => MapEntry(k, {'start': v.start, 'end': v.end})),
+        ),
+      );
+    } catch (_) {}
+
+    final current = state.valueOrNull;
+    if (current == null) return;
+    final updatedItems = current.tracks.items.map((item) {
+      if (item.track.videoId != videoId) return item;
+      return clear
+          ? item.copyWith(clearClip: true)
+          : item.copyWith(
+              clipStartSeconds: startSeconds,
+              clipEndSeconds: endSeconds,
+            );
+    }).toList();
+
+    final updated = PlaylistDetail(
+      id: current.id,
+      name: current.name,
+      description: current.description,
+      trackCount: current.trackCount,
+      durationSeconds: current.durationSeconds,
+      coverThumbnails: current.coverThumbnails,
+      createdAt: current.createdAt,
+      updatedAt: current.updatedAt,
+      tracks: Page<PlaylistTrackItem>(
+        items: updatedItems,
+        nextCursor: current.tracks.nextCursor,
+      ),
+    );
+    state = AsyncData(updated);
+    await _saveCache(updated);
   }
 
   Future<PlaylistAddResult> addTracks(List<String> videoIds) async {

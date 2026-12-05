@@ -46,6 +46,7 @@ class PlayerController extends Notifier<PlayerStateData> {
   PrefetchCoordinator get _prefetchCoordinator => ref.read(prefetchCoordinatorProvider);
 
   int _loadGeneration = 0;
+  int _clipEndedGen = -1;
   bool _isLoadingSource = false;
   Timer? _loadingTimer;
   DateTime? _tapStartTime;
@@ -106,6 +107,16 @@ class PlayerController extends Notifier<PlayerStateData> {
         state = state.copyWith(position: pos);
         _checkWarmUpAndEvents(pos);
         _persistence.saveStateDebounced(state);
+
+        final activeTrack = state.queue.currentTrack;
+        final clipEnd = activeTrack?.clipEndSeconds;
+        if (clipEnd != null &&
+            pos.inSeconds >= clipEnd &&
+            state.status == PlayerStatus.playing &&
+            _clipEndedGen != _loadGeneration) {
+          _clipEndedGen = _loadGeneration;
+          skipNext();
+        }
       }
     });
 
@@ -359,8 +370,13 @@ class PlayerController extends Notifier<PlayerStateData> {
         }
       }
 
+      final effectiveStart = resumeAt ??
+          (current.clipStartSeconds != null && current.clipStartSeconds! > 0
+              ? Duration(seconds: current.clipStartSeconds!)
+              : null);
+
       if (localFilePath != null) {
-        duration = await _audioHandler.playFile(localFilePath, initialPosition: resumeAt);
+        duration = await _audioHandler.playFile(localFilePath, initialPosition: effectiveStart);
       } else {
         // 3. Online stream
         final isOffline = !ref.read(connectivityProvider).isOnline || ref.read(isOfflineModeProvider);
@@ -381,7 +397,7 @@ class PlayerController extends Notifier<PlayerStateData> {
 
         pathTaken = isWarm ? PlaybackPath.warm : PlaybackPath.cold;
         final source = _audioCache.createAudioSource(Uri.parse(url), current.videoId);
-        duration = await _audioHandler.playSource(source, initialPosition: resumeAt);
+        duration = await _audioHandler.playSource(source, initialPosition: effectiveStart);
       }
 
       if (_loadGeneration != gen) return; // Stale tap canceled

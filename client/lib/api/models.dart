@@ -33,6 +33,8 @@ class Track {
     this.thumbnail,
     required this.isExplicit,
     this.trackNumber,
+    this.clipStartSeconds,
+    this.clipEndSeconds,
   });
 
   final String videoId;
@@ -45,6 +47,31 @@ class Track {
   final String? thumbnail;
   final bool isExplicit;
   final int? trackNumber;
+  final int? clipStartSeconds;
+  final int? clipEndSeconds;
+
+  Track copyWith({
+    int? clipStartSeconds,
+    int? clipEndSeconds,
+    bool clearClip = false,
+  }) {
+    return Track(
+      videoId: videoId,
+      title: title,
+      artists: artists,
+      artist: artist,
+      album: album,
+      albumId: albumId,
+      durationSeconds: durationSeconds,
+      thumbnail: thumbnail,
+      isExplicit: isExplicit,
+      trackNumber: trackNumber,
+      clipStartSeconds:
+          clearClip ? null : (clipStartSeconds ?? this.clipStartSeconds),
+      clipEndSeconds:
+          clearClip ? null : (clipEndSeconds ?? this.clipEndSeconds),
+    );
+  }
 
   factory Track.fromJson(Map<String, dynamic> json) => Track(
         videoId: (json['video_id'] as String?) ?? '',
@@ -60,6 +87,8 @@ class Track {
         thumbnail: json['thumbnail'] as String?,
         isExplicit: json['is_explicit'] as bool? ?? false,
         trackNumber: json['track_number'] as int?,
+        clipStartSeconds: json['clip_start_seconds'] as int?,
+        clipEndSeconds: json['clip_end_seconds'] as int?,
       );
 
   Map<String, dynamic> toJson() => {
@@ -73,6 +102,8 @@ class Track {
         if (thumbnail != null) 'thumbnail': thumbnail,
         'is_explicit': isExplicit,
         if (trackNumber != null) 'track_number': trackNumber,
+        if (clipStartSeconds != null) 'clip_start_seconds': clipStartSeconds,
+        if (clipEndSeconds != null) 'clip_end_seconds': clipEndSeconds,
       };
 }
 
@@ -346,16 +377,47 @@ class PlaylistTrackItem {
     required this.position,
     required this.addedAt,
     required this.track,
+    this.clipStartSeconds,
+    this.clipEndSeconds,
   });
 
   final int position;
   final DateTime addedAt;
   final Track track;
+  final int? clipStartSeconds;
+  final int? clipEndSeconds;
+
+  bool get hasClip => clipStartSeconds != null || clipEndSeconds != null;
+
+  Track get playableTrack => (clipStartSeconds != null || clipEndSeconds != null)
+      ? track.copyWith(
+          clipStartSeconds: clipStartSeconds,
+          clipEndSeconds: clipEndSeconds,
+        )
+      : track;
+
+  PlaylistTrackItem copyWith({
+    int? clipStartSeconds,
+    int? clipEndSeconds,
+    bool clearClip = false,
+  }) {
+    return PlaylistTrackItem(
+      position: position,
+      addedAt: addedAt,
+      track: track,
+      clipStartSeconds:
+          clearClip ? null : (clipStartSeconds ?? this.clipStartSeconds),
+      clipEndSeconds:
+          clearClip ? null : (clipEndSeconds ?? this.clipEndSeconds),
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'position': position,
         'added_at': addedAt.toIso8601String(),
         'track': track.toJson(),
+        if (clipStartSeconds != null) 'clip_start_seconds': clipStartSeconds,
+        if (clipEndSeconds != null) 'clip_end_seconds': clipEndSeconds,
       };
 
   factory PlaylistTrackItem.fromJson(Map<String, dynamic> json) =>
@@ -363,6 +425,8 @@ class PlaylistTrackItem {
         position: json['position'] as int,
         addedAt: DateTime.parse(json['added_at'] as String),
         track: Track.fromJson(json['track'] as Map<String, dynamic>),
+        clipStartSeconds: json['clip_start_seconds'] as int?,
+        clipEndSeconds: json['clip_end_seconds'] as int?,
       );
 }
 
