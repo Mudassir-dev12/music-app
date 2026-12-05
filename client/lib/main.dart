@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui';
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,9 +19,10 @@ void main() {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
 
-    // Bound decoded image memory to keep RAM usage predictable on mobile devices
-    PaintingBinding.instance.imageCache.maximumSize = 250;
-    PaintingBinding.instance.imageCache.maximumSizeBytes = 100 << 20; // 100 MB
+    // Keep a larger decoded image cache on Web (no disk cache) while bounding mobile RAM
+    PaintingBinding.instance.imageCache.maximumSize = kIsWeb ? 3000 : 500;
+    PaintingBinding.instance.imageCache.maximumSizeBytes =
+        kIsWeb ? (250 << 20) : (120 << 20);
 
     // Capture Flutter framework & platform errors locally (no third-party services)
     errorLogService.init();

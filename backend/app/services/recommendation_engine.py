@@ -39,10 +39,24 @@ def _loads_str_list(raw: Optional[str]) -> List[str]:
 
 
 def _track_row_to_model(row: TrackRow) -> Track:
+    artists: List[Artist] = []
+    if getattr(row, "artists_json", None):
+        try:
+            parsed = json.loads(row.artists_json)
+            if isinstance(parsed, list):
+                artists = [
+                    Artist(id=a.get("id"), name=a.get("name", row.artist))
+                    for a in parsed
+                    if isinstance(a, dict)
+                ]
+        except Exception:
+            artists = []
+    if not artists:
+        artists = [Artist(id=None, name=row.artist)]
     return Track(
         video_id=row.video_id,
         title=row.title,
-        artists=[Artist(id=row.artist_id, name=row.artist)],
+        artists=artists,
         artist=row.artist,
         album=row.album,
         album_id=row.album_id,
