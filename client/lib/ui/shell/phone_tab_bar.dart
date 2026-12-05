@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../theme/tokens.dart';
 
@@ -24,60 +25,64 @@ class PhoneTabBar extends StatelessWidget {
       (icon: Icons.search_rounded, label: 'Search'),
     ];
 
+    final bar = Container(
+      decoration: BoxDecoration(
+        color: tokens.surface.withValues(alpha: kIsWeb ? 0.96 : 0.85),
+        border: Border(
+          top: BorderSide(
+            color: tokens.separator,
+            width: 0.5,
+          ),
+        ),
+      ),
+      padding: EdgeInsets.only(bottom: bottomPadding),
+      height: 49 + bottomPadding,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: List.generate(items.length, (index) {
+          final item = items[index];
+          final isSelected = currentIndex == index;
+          final color = isSelected ? tokens.accent : tokens.textSecondary;
+
+          return Expanded(
+            child: Semantics(
+              button: true,
+              selected: isSelected,
+              label: item.label,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onTap(index),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      item.icon,
+                      color: color,
+                      size: 24,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      item.label,
+                      style: MelodiaTokens.caption.copyWith(
+                        color: color,
+                        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+
+    if (kIsWeb) return bar;
+
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          decoration: BoxDecoration(
-            color: tokens.surface.withValues(alpha: 0.85),
-            border: Border(
-              top: BorderSide(
-                color: tokens.separator,
-                width: 0.5,
-              ),
-            ),
-          ),
-          padding: EdgeInsets.only(bottom: bottomPadding),
-          height: 49 + bottomPadding,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(items.length, (index) {
-              final item = items[index];
-              final isSelected = currentIndex == index;
-              final color = isSelected ? tokens.accent : tokens.textSecondary;
-
-              return Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: isSelected,
-                  label: item.label,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => onTap(index),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          item.icon,
-                          color: color,
-                          size: 24,
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.label,
-                          style: MelodiaTokens.caption.copyWith(
-                            color: color,
-                            fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
+        child: bar,
       ),
     );
   }

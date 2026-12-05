@@ -151,6 +151,6 @@ void main() {
     expect(find.textContaining('No internet connection'), findsNothing);
 
     container.dispose();
-    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
   });
 }

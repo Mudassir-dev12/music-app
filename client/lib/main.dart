@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui';
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -45,6 +44,7 @@ void main() {
     }
 
     Future<MelodiaAudioHandler?> initAudio() async {
+      if (kIsWeb) return null;
       try {
         return await AudioService.init<MelodiaAudioHandler>(
           builder: () => MelodiaAudioHandler(),

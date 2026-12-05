@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,23 +30,10 @@ class MiniPlayer extends ConsumerWidget {
     final posMs = playerState.position.inMilliseconds.toDouble();
     final progress = totalMs > 0 ? (posMs / totalMs).clamp(0.0, 1.0) : 0.0;
 
-    return Semantics(
-      label: 'Mini Player: ${currentTrack.title} by ${currentTrack.artist}',
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => context.push('/now-playing'),
-        onVerticalDragEnd: (details) {
-          if (details.primaryVelocity != null && details.primaryVelocity! < -100) {
-            context.push('/now-playing');
-          }
-        },
-        child: ClipRect(
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: Container(
+    final content = Container(
               constraints: const BoxConstraints(minHeight: 64),
               decoration: BoxDecoration(
-                color: tokens.surface.withValues(alpha: 0.95),
+                color: tokens.surface.withValues(alpha: kIsWeb ? 0.96 : 0.95),
                 border: Border(
                   top: BorderSide(
                     color: tokens.separator,
@@ -173,9 +161,26 @@ class MiniPlayer extends ConsumerWidget {
                     ),
                 ],
               ),
-            ),
-          ),
-        ),
+            );
+
+    return Semantics(
+      label: 'Mini Player: ${currentTrack.title} by ${currentTrack.artist}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => context.push('/now-playing'),
+        onVerticalDragEnd: (details) {
+          if (details.primaryVelocity != null && details.primaryVelocity! < -100) {
+            context.push('/now-playing');
+          }
+        },
+        child: kIsWeb
+            ? content
+            : ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                  child: content,
+                ),
+              ),
       ),
     );
   }

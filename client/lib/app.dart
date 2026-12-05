@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,23 +21,57 @@ import 'theme/tokens.dart';
 import 'ui/screens/album_screen.dart';
 import 'ui/screens/artist_screen.dart';
 import 'ui/screens/browse_screen.dart';
-import 'ui/screens/download_queue_screen.dart';
-import 'ui/screens/downloaded_screen.dart';
+import 'ui/screens/download_queue_screen.dart' deferred as download_queue_screen;
+import 'ui/screens/downloaded_screen.dart' deferred as downloaded_screen;
 import 'ui/screens/history_screen.dart';
 import 'ui/screens/library_screen.dart';
 import 'ui/screens/listen_now_screen.dart';
 import 'ui/screens/mood_playlists_screen.dart';
-import 'ui/screens/now_playing_screen.dart';
-import 'ui/screens/onboarding/onboarding_flow_screen.dart';
+import 'ui/screens/now_playing_screen.dart' deferred as now_playing_screen;
+import 'ui/screens/onboarding/onboarding_flow_screen.dart'
+    deferred as onboarding_screen;
 import 'ui/screens/playlist_screen.dart';
-import 'ui/screens/queue_panel_screen.dart';
+import 'ui/screens/queue_panel_screen.dart' deferred as queue_panel_screen;
 import 'ui/screens/search_screen.dart';
-import 'ui/screens/settings_screen.dart';
+import 'ui/screens/settings_screen.dart' deferred as settings_screen;
 import 'ui/screens/sign_in_screen.dart';
 import 'ui/screens/sign_up_screen.dart';
 import 'ui/screens/yt_playlist_screen.dart';
 import 'ui/shell/adaptive_shell.dart';
 import 'ui/widgets/server_url_dialog.dart';
+import 'ui/widgets/startup_splash.dart';
+
+class _DeferredRoute extends StatefulWidget {
+  const _DeferredRoute({
+    required this.loadLibrary,
+    required this.builder,
+  });
+
+  final Future<void> Function() loadLibrary;
+  final WidgetBuilder builder;
+
+  @override
+  State<_DeferredRoute> createState() => _DeferredRouteState();
+}
+
+class _DeferredRouteState extends State<_DeferredRoute> {
+  late final Future<void> _loadFuture = widget.loadLibrary();
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _loadFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.done) {
+          return widget.builder(context);
+        }
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      },
+    );
+  }
+}
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -115,7 +151,10 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/onboarding',
-        builder: (context, state) => const OnboardingFlowScreen(),
+        builder: (context, state) => _DeferredRoute(
+          loadLibrary: onboarding_screen.loadLibrary,
+          builder: (_) => onboarding_screen.OnboardingFlowScreen(),
+        ),
       ),
       GoRoute(
         path: '/sign-in',
@@ -179,11 +218,17 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/downloaded',
-            builder: (context, state) => const DownloadedScreen(),
+            builder: (context, state) => _DeferredRoute(
+              loadLibrary: downloaded_screen.loadLibrary,
+              builder: (_) => downloaded_screen.DownloadedScreen(),
+            ),
           ),
           GoRoute(
             path: '/downloads/queue',
-            builder: (context, state) => const DownloadQueueScreen(),
+            builder: (context, state) => _DeferredRoute(
+              loadLibrary: download_queue_screen.loadLibrary,
+              builder: (_) => download_queue_screen.DownloadQueueScreen(),
+            ),
           ),
           GoRoute(
             path: '/search',
@@ -226,24 +271,33 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/settings',
-            builder: (context, state) => const SettingsScreen(),
+            builder: (context, state) => _DeferredRoute(
+              loadLibrary: settings_screen.loadLibrary,
+              builder: (_) => settings_screen.SettingsScreen(),
+            ),
           ),
         ],
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/now-playing',
-        pageBuilder: (context, state) => const MaterialPage(
+        pageBuilder: (context, state) => MaterialPage(
           fullscreenDialog: true,
-          child: NowPlayingScreen(),
+          child: _DeferredRoute(
+            loadLibrary: now_playing_screen.loadLibrary,
+            builder: (_) => now_playing_screen.NowPlayingScreen(),
+          ),
         ),
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
         path: '/queue',
-        pageBuilder: (context, state) => const MaterialPage(
+        pageBuilder: (context, state) => MaterialPage(
           fullscreenDialog: true,
-          child: QueuePanelScreen(),
+          child: _DeferredRoute(
+            loadLibrary: queue_panel_screen.loadLibrary,
+            builder: (_) => queue_panel_screen.QueuePanelScreen(),
+          ),
         ),
       ),
     ],
@@ -260,6 +314,12 @@ class MelodiaApp extends ConsumerStatefulWidget {
 class _MelodiaAppState extends ConsumerState<MelodiaApp> {
   late final AppLifecycleListener _lifecycleListener;
 
+  /// Keeps the branded splash (small logo + spinner) visible long enough to
+  /// hand off cleanly from the native Android launch screen.
+  static const _startupSplashDuration = Duration(milliseconds: 600);
+  bool _showStartupSplash = true;
+  Timer? _startupSplashTimer;
+
   @override
   void initState() {
     super.initState();
@@ -268,6 +328,11 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
       onInactive: _flushSession,
       onDetach: _flushSession,
     );
+    _startupSplashTimer = Timer(_startupSplashDuration, () {
+      if (mounted) {
+        setState(() => _showStartupSplash = false);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         ref.read(connectivityProvider.notifier).startConnectivityListener();
@@ -284,6 +349,7 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
 
   @override
   void dispose() {
+    _startupSplashTimer?.cancel();
     _lifecycleListener.dispose();
     super.dispose();
   }
@@ -343,6 +409,21 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
       );
     }
 
+    // 2. Branded startup splash (small logo + loading indicator)
+    if (_showStartupSplash) {
+      return MaterialApp(
+        title: 'Melodia',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: themeMode,
+        home: Scaffold(
+          backgroundColor: MelodiaTokens.dark.background,
+          body: const StartupSplash(),
+        ),
+      );
+    }
+
     if (session.isLoading) {
       return MaterialApp(
         title: 'Melodia',
@@ -352,48 +433,15 @@ class _MelodiaAppState extends ConsumerState<MelodiaApp> {
         themeMode: themeMode,
         home: Scaffold(
           backgroundColor: MelodiaTokens.dark.background,
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: MelodiaTokens.spacingXl),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.graphic_eq_rounded,
-                    size: 64,
-                    color: MelodiaTokens.dark.accent,
-                  ),
-                  const SizedBox(height: MelodiaTokens.spacingMd),
-                  Text(
-                    'Melodia',
-                    style: MelodiaTokens.title1.copyWith(
-                      color: MelodiaTokens.dark.text,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: MelodiaTokens.spacingXl),
-                  SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        MelodiaTokens.dark.accent,
-                      ),
-                    ),
-                  ),
-                  if (session.isConnecting) ...[
-                    const SizedBox(height: MelodiaTokens.spacingXl),
-                    TextButton(
-                      child: const Text('Continue Offline'),
-                      onPressed: () {
-                        ref.read(sessionProvider.notifier).continueOffline();
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
+          body: StartupSplash(
+            action: session.isConnecting
+                ? TextButton(
+                    child: const Text('Continue Offline'),
+                    onPressed: () {
+                      ref.read(sessionProvider.notifier).continueOffline();
+                    },
+                  )
+                : null,
           ),
         ),
       );

@@ -32,8 +32,76 @@
 
   <title>Melodia</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preconnect" href="https://music.muhammadrehan-dev.me" crossorigin>
+  <link rel="dns-prefetch" href="https://music.muhammadrehan-dev.me">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      overflow: hidden;
+    }
+    #melodia-splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background-color: #000000;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      z-index: 9999;
+      transition: opacity 0.2s ease-out;
+    }
+    .melodia-eq {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 44px;
+      margin-bottom: 14px;
+    }
+    .melodia-eq span {
+      display: block;
+      width: 6px;
+      border-radius: 3px;
+      background: #FA233B;
+      animation: melodia-pulse 1s ease-in-out infinite;
+    }
+    .melodia-eq span:nth-child(1) { height: 18px; animation-delay: 0s; }
+    .melodia-eq span:nth-child(2) { height: 32px; animation-delay: 0.15s; }
+    .melodia-eq span:nth-child(3) { height: 42px; animation-delay: 0.3s; }
+    .melodia-eq span:nth-child(4) { height: 28px; animation-delay: 0.45s; }
+    .melodia-eq span:nth-child(5) { height: 18px; animation-delay: 0.6s; }
+    @keyframes melodia-pulse {
+      0%, 100% { transform: scaleY(0.65); opacity: 0.75; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+    .melodia-label {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+  </style>
 </head>
 <body>
+  <div id="melodia-splash" aria-label="Loading Melodia">
+    <div class="melodia-eq">
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
+    <div class="melodia-label">Melodia</div>
+  </div>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('melodia-splash');
+      if (el) {
+        el.style.opacity = '0';
+        setTimeout(function () { el.remove(); }, 220);
+      }
+    });
+  </script>
   <!--
     You can customize the "flutter_bootstrap.js" script.
     This is useful to provide a custom configuration to the Flutter loader

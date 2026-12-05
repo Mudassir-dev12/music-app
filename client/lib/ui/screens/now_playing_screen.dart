@@ -130,18 +130,26 @@ class _NowPlayingScreenState extends ConsumerState<NowPlayingScreen>
         children: [
           // 1. Scaled blurred artwork background
           Positioned.fill(
-            child: currentTrack.thumbnail != null && currentTrack.thumbnail!.isNotEmpty
-                ? ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 50, sigmaY: 50),
-                    child: Transform.scale(
-                      scale: 1.4,
-                      child: CachedNetworkImage(
-                        imageUrl: currentTrack.thumbnail!,
-                        fit: BoxFit.cover,
+            child: RepaintBoundary(
+              child: currentTrack.thumbnail != null &&
+                      currentTrack.thumbnail!.isNotEmpty
+                  ? ImageFiltered(
+                      imageFilter: ImageFilter.blur(
+                        sigmaX: kIsWeb ? 18 : 50,
+                        sigmaY: kIsWeb ? 18 : 50,
                       ),
-                    ),
-                  )
-                : Container(color: tokens.surface),
+                      child: Transform.scale(
+                        scale: 1.4,
+                        child: CachedNetworkImage(
+                          imageUrl: currentTrack.thumbnail!,
+                          memCacheWidth: kIsWeb ? 96 : 256,
+                          memCacheHeight: kIsWeb ? 96 : 256,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    )
+                  : Container(color: tokens.surface),
+            ),
           ),
           // Dark gradient overlay
           Positioned.fill(
