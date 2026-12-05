@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../theme/tokens.dart';
 
-class AlbumCarousel extends StatelessWidget {
+class AlbumCarousel extends StatefulWidget {
   const AlbumCarousel({
     super.key,
     required this.children,
@@ -14,9 +14,19 @@ class AlbumCarousel extends StatelessWidget {
   final double itemSpacing;
 
   @override
+  State<AlbumCarousel> createState() => _AlbumCarouselState();
+}
+
+class _AlbumCarouselState extends State<AlbumCarousel>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     return SizedBox(
-      height: height,
+      height: widget.height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         // ignore: deprecated_member_use
@@ -24,9 +34,9 @@ class AlbumCarousel extends StatelessWidget {
         padding: const EdgeInsets.symmetric(
           horizontal: MelodiaTokens.spacingLg,
         ),
-        itemCount: children.length,
-        separatorBuilder: (_, __) => SizedBox(width: itemSpacing),
-        itemBuilder: (_, index) => children[index],
+        itemCount: widget.children.length,
+        separatorBuilder: (_, __) => SizedBox(width: widget.itemSpacing),
+        itemBuilder: (_, index) => widget.children[index],
       ),
     );
   }
