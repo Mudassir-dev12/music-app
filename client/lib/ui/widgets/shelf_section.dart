@@ -5,7 +5,7 @@ import 'carousel.dart';
 import 'media_item_card.dart';
 import 'section_header.dart';
 
-class ShelfSection extends StatelessWidget {
+class ShelfSection extends StatefulWidget {
   const ShelfSection({
     super.key,
     required this.shelf,
@@ -18,7 +18,21 @@ class ShelfSection extends StatelessWidget {
   final double itemWidth;
 
   @override
+  State<ShelfSection> createState() => _ShelfSectionState();
+}
+
+class _ShelfSectionState extends State<ShelfSection>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
+    final shelf = widget.shelf;
+    final onSeeAll = widget.onSeeAll;
+    final itemWidth = widget.itemWidth;
+
     if (shelf.items.isEmpty) return const SizedBox.shrink();
 
     final hasSeeAll = onSeeAll != null ||
