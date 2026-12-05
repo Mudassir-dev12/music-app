@@ -68,6 +68,20 @@ class TrackRow extends ConsumerWidget {
                   );
                 }
               : onTap,
+          onSecondaryTap: () => showTrackMoreMenu(
+            context: context,
+            ref: ref,
+            track: track,
+            onRemoveFromPlaylist: onRemoveFromPlaylist,
+            onTrimInPlaylist: onTrimInPlaylist,
+          ),
+          onLongPress: () => showTrackMoreMenu(
+            context: context,
+            ref: ref,
+            track: track,
+            onRemoveFromPlaylist: onRemoveFromPlaylist,
+            onTrimInPlaylist: onTrimInPlaylist,
+          ),
           child: Opacity(
             opacity: isDimmed ? 0.38 : 1.0,
             child: SizedBox(
