@@ -20,6 +20,7 @@ void showTrackMoreMenu({
   required WidgetRef ref,
   required Track track,
   VoidCallback? onRemoveFromPlaylist,
+  VoidCallback? onTrimInPlaylist,
 }) {
   final tokens = Theme.of(context).extension<MelodiaTokens>()!;
   final likedIds = ref.read(likedIdsProvider).valueOrNull ?? <String>{};
@@ -190,6 +191,20 @@ void showTrackMoreMenu({
                 );
               },
             ),
+
+            if (onTrimInPlaylist != null)
+              ListTile(
+                leading:
+                    Icon(Icons.content_cut_rounded, color: tokens.accent),
+                title: Text(
+                  'Customize / Trim Song',
+                  style: MelodiaTokens.body.copyWith(color: tokens.text),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  onTrimInPlaylist();
+                },
+              ),
 
             // 5. Download / Remove Download
             if (kIsWeb)

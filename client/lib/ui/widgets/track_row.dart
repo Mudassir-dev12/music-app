@@ -19,6 +19,7 @@ class TrackRow extends ConsumerWidget {
     this.onPlayNext,
     this.onAddToQueue,
     this.onRemoveFromPlaylist,
+    this.onTrimInPlaylist,
     this.trailing,
   });
 
@@ -30,6 +31,7 @@ class TrackRow extends ConsumerWidget {
   final ValueChanged<Track>? onPlayNext;
   final ValueChanged<Track>? onAddToQueue;
   final VoidCallback? onRemoveFromPlaylist;
+  final VoidCallback? onTrimInPlaylist;
   final Widget? trailing;
 
   String _formatDuration(int? seconds) {
@@ -187,6 +189,7 @@ class TrackRow extends ConsumerWidget {
                               ref: ref,
                               track: track,
                               onRemoveFromPlaylist: onRemoveFromPlaylist,
+                              onTrimInPlaylist: onTrimInPlaylist,
                             ),
                           ),
                         ],

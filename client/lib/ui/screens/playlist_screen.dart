@@ -995,6 +995,32 @@ class _PlaylistScreenState extends ConsumerState<PlaylistScreen> {
                     .playList(allTracks, realIdx >= 0 ? realIdx : 0, sourceKey: sourceKey);
               },
               onRemoveFromPlaylist: () => _handleSwipeRemove(trk, index),
+              onTrimInPlaylist: () {
+                showModalBottomSheet<void>(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: tokens.surface,
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(20),
+                    ),
+                  ),
+                  builder: (_) => TrackTrimSheet(
+                    item: it,
+                    onSave: (startSec, endSec) {
+                      return ref
+                          .read(
+                            playlistDetailProvider(widget.playlistId).notifier,
+                          )
+                          .setTrackClip(
+                            trk.videoId,
+                            startSeconds: startSec,
+                            endSeconds: endSec,
+                          );
+                    },
+                  ),
+                );
+              },
             ),
           );
         },
