@@ -108,6 +108,18 @@ def normalize_media_item(item: dict, default_type: Optional[str] = None) -> Opti
         artist_names = [a.get("name") for a in artists if isinstance(a, dict) and a.get("name")]
         if artist_names:
             subtitle = ", ".join(artist_names)
+    elif isinstance(artists, str) and artists.strip():
+        subtitle = artists.strip()
+
+    if not subtitle:
+        for key in ("author", "artist"):
+            fallback = item.get(key)
+            if isinstance(fallback, dict) and fallback.get("name"):
+                subtitle = str(fallback["name"]).strip()
+                break
+            elif isinstance(fallback, str) and fallback.strip():
+                subtitle = fallback.strip()
+                break
     elif isinstance(artists, str):
         subtitle = artists
 
