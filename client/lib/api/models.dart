@@ -97,27 +97,37 @@ class Track {
     );
   }
 
-  factory Track.fromJson(Map<String, dynamic> json) => Track(
-        videoId: (json['video_id'] as String?) ?? '',
-        title: (json['title'] as String?) ?? '',
-        artists: (json['artists'] as List<dynamic>?)
-                ?.map((a) => Artist.fromJson(a as Map<String, dynamic>))
-                .toList() ??
-            const [],
-        artist: (json['artist'] as String?) ?? '',
-        album: json['album'] as String?,
-        albumId: json['album_id'] as String?,
-        durationSeconds: json['duration_seconds'] as int?,
-        thumbnail: json['thumbnail'] as String?,
-        isExplicit: json['is_explicit'] as bool? ?? false,
-        trackNumber: json['track_number'] as int?,
-        clipStartSeconds: json['clip_start_seconds'] as int?,
-        clipEndSeconds: json['clip_end_seconds'] as int?,
-        cutRanges: (json['cut_ranges'] as List<dynamic>?)
-                ?.map((e) => TrackCutRange.fromJson(e as Map<String, dynamic>))
-                .toList() ??
-            const [],
-      );
+  factory Track.fromJson(Map<String, dynamic> json) {
+    final parsedArtists = (json['artists'] as List<dynamic>?)
+            ?.map((a) => Artist.fromJson(a as Map<String, dynamic>))
+            .toList() ??
+        const <Artist>[];
+    final rawArtist = (json['artist'] as String?)?.trim() ?? '';
+    final resolvedArtist =
+        (rawArtist.isNotEmpty && rawArtist != 'Unknown Artist')
+            ? rawArtist
+            : (parsedArtists.isNotEmpty
+                ? parsedArtists.map((a) => a.name).join(', ')
+                : rawArtist);
+    return Track(
+      videoId: (json['video_id'] as String?) ?? '',
+      title: (json['title'] as String?) ?? '',
+      artists: parsedArtists,
+      artist: resolvedArtist,
+      album: json['album'] as String?,
+      albumId: json['album_id'] as String?,
+      durationSeconds: json['duration_seconds'] as int?,
+      thumbnail: json['thumbnail'] as String?,
+      isExplicit: json['is_explicit'] as bool? ?? false,
+      trackNumber: json['track_number'] as int?,
+      clipStartSeconds: json['clip_start_seconds'] as int?,
+      clipEndSeconds: json['clip_end_seconds'] as int?,
+      cutRanges: (json['cut_ranges'] as List<dynamic>?)
+              ?.map((e) => TrackCutRange.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
+    );
+  }
 
   Map<String, dynamic> toJson() => {
         'video_id': videoId,
