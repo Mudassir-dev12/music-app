@@ -54,8 +54,27 @@ def normalize_track_dict(item: dict) -> Optional[Track]:
                 artists.append(Artist(id=a.get("id"), name=str(a["name"])))
             elif isinstance(a, str):
                 artists.append(Artist(id=None, name=a))
-    elif isinstance(raw_artists, str):
-        artists.append(Artist(id=None, name=raw_artists))
+    elif isinstance(raw_artists, str) and raw_artists.strip():
+        artists.append(Artist(id=None, name=raw_artists.strip()))
+
+    if not artists:
+        for key in ("author", "artist"):
+            fallback = item.get(key)
+            if isinstance(fallback, dict) and fallback.get("name"):
+                artists.append(Artist(id=fallback.get("id"), name=str(fallback["name"]).strip()))
+                break
+            elif isinstance(fallback, str) and fallback.strip():
+                artists.append(Artist(id=None, name=fallback.strip()))
+                break
+
+    if not artists:
+        sub = item.get("subtitle")
+        if isinstance(sub, str) and sub.strip():
+            parts = [p.strip() for p in sub.split("•") if p.strip()]
+            for p in parts:
+                if p.lower() not in ("song", "video", "album", "single", "ep"):
+                    artists.append(Artist(id=None, name=p))
+                    break
 
     if not artists:
         artists = [Artist(id=None, name="Unknown Artist")]
