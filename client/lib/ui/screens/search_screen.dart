@@ -770,7 +770,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Song • ${track.artist}',
+                      (track.artist.trim().isEmpty ||
+                              track.artist == 'Unknown Artist')
+                          ? 'Song'
+                          : 'Song • ${track.artist}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: MelodiaTokens.footnote.copyWith(

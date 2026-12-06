@@ -6,7 +6,6 @@ import '../../data/user_data_providers.dart';
 import '../../downloads/download_repository.dart';
 import '../../downloads/offline_mode.dart';
 import '../../player/autoplay_controller.dart';
-import '../../player/prefetch_coordinator.dart';
 import '../../theme/theme_controller.dart';
 import '../../theme/tokens.dart';
 import '../widgets/account_settings_section.dart';
@@ -210,63 +209,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   onChanged: (val) {
                     ref.read(autoplayEnabledProvider.notifier).setAutoplay(val);
                   },
-                ),
-                Divider(color: tokens.separator, height: 0.5, indent: 16),
-                Padding(
-                  padding: const EdgeInsets.all(MelodiaTokens.spacingMd),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.bolt_rounded, color: tokens.accent),
-                          const SizedBox(width: MelodiaTokens.spacingSm),
-                          Text(
-                            'Smart Prefetch',
-                            style: MelodiaTokens.headline.copyWith(color: tokens.text),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: MelodiaTokens.spacingXs),
-                      Text(
-                        'Pre-warm upcoming search, queue, and album tracks for instant playback',
-                        style: MelodiaTokens.footnote.copyWith(color: tokens.textSecondary),
-                      ),
-                      const SizedBox(height: MelodiaTokens.spacingSm),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<SmartPrefetchMode>(
-                          style: SegmentedButton.styleFrom(
-                            side: BorderSide.none,
-                            backgroundColor: tokens.surface2,
-                            selectedBackgroundColor: tokens.accent.withValues(alpha: 0.16),
-                            selectedForegroundColor: tokens.accent,
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                          ),
-                          segments: const [
-                            ButtonSegment(
-                              value: SmartPrefetchMode.off,
-                              label: Text('Off'),
-                            ),
-                            ButtonSegment(
-                              value: SmartPrefetchMode.light,
-                              label: Text('Light'),
-                            ),
-                            ButtonSegment(
-                              value: SmartPrefetchMode.full,
-                              label: Text('Full'),
-                            ),
-                          ],
-                          selected: {ref.watch(smartPrefetchModeProvider)},
-                          onSelectionChanged: (selected) {
-                            ref
-                                .read(smartPrefetchModeProvider.notifier)
-                                .setMode(selected.first);
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
               ],
             ),

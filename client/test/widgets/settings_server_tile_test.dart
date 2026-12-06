@@ -44,7 +44,7 @@ void main() {
 
     expect(find.text('Theme'), findsOneWidget);
     expect(find.text('Autoplay Similar Songs'), findsOneWidget);
-    expect(find.text('Smart Prefetch'), findsOneWidget);
+    expect(find.text('Smart Prefetch'), findsNothing);
     expect(find.text('Offline Mode'), findsOneWidget);
     expect(find.text('Download over Wi-Fi only'), findsOneWidget);
 

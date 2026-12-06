@@ -54,7 +54,7 @@ final smartPrefetchModeProvider =
 });
 
 class SmartPrefetchModeNotifier extends StateNotifier<SmartPrefetchMode> {
-  SmartPrefetchModeNotifier() : super(SmartPrefetchMode.light);
+  SmartPrefetchModeNotifier() : super(SmartPrefetchMode.full);
 
   void setMode(SmartPrefetchMode mode) => state = mode;
 }
