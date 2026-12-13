@@ -75,7 +75,6 @@ class MediaItemCard extends ConsumerWidget {
             ? AppNetworkImage(
                 imageUrl: item.thumbnail!,
                 cacheWidth: (imageSize * 2).round(),
-                cacheHeight: (imageSize * 2).round(),
                 fit: BoxFit.cover,
                 placeholder: (_) => _FallbackThumb(
                   isArtist: isArtist,
